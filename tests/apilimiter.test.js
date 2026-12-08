@@ -1,12 +1,12 @@
 
 const { describe, it, before, after } = require('node:test');
 const {  api } = require("../");
-const { ainit, astop, acheckAccess } = require("./utils");
+const { astart, astop, acheckAccess } = require("./utils");
 
 describe('API limiter tests', async () => {
 
     before(async () => {
-        await ainit({ api: 1, cache: 1, nodb: 1, noipc: 1, roles: process.env.BKJS_ROLES || "limiter" })
+        await astart({ api: 1, roles: process.env.BKJS_ROLES || "limiter" })
 
         api.app.all("/api/*", (context) => { context.send(200, "ok") })
 

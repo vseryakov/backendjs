@@ -4,17 +4,17 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { app, lib } = require("../");
 const logwatcher = require("../dist/logwatcher")
-const { init } = require("./utils");
+const { start, stop } = require("./utils");
 
 describe("Logwatcher tests", () => {
 
     before((t, done) => {
-        init({}, done)
+        start({}, done)
     });
 
 
     after((t, done) => {
-        app.stop(done)
+        stop(done)
     });
 
     it("process log files", (t, callback) => {

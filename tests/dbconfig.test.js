@@ -1,14 +1,14 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { app, db, lib } = require("../");
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 
 const roles = process.env.BKJS_ROLES || "sqlite";
 
 describe("DB config tests", async () => {
 
     before(async () => {
-        await ainit({ roles })
+        await astart({ roles })
     });
 
     after(async () => {
@@ -18,6 +18,7 @@ describe("DB config tests", async () => {
 
     await it("check config logic", async () => {
         db.config = db.pool;
+        db.configTable = "bk_config";
         db.initConfigTable();
 
         const { err } = await db.acreateTables({ pools: [db.pool] });

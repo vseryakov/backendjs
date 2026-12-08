@@ -1,59 +1,21 @@
 
-const { api, app, ipc, jobs, events, lib, cache, queue, logger, modules } = require("../");
+const { api, app, lib, logger, jobs, modules } = require("../");
 const assert = require('node:assert/strict');
 const util = require("util");
 const fs = require("fs");
 
-setTimeout(() => { console.error("Process timeout"); process.exit(1) }, lib.toNumber(process.env.BKJS_TIMEOUT) || 180000).unref();
+setTimeout(() => {
+    console.error("Process timeout");
+    process.exit(1)
+}, lib.toNumber(process.env.BKJS_TIMEOUT) || 60000).unref();
 
 const mock = {
     name: "mock",
-
 };
 
-async function initServices(options)
+exports.start = function(options, callback)
 {
-    if (options.cache) {
-        cache.initClients();
-    }
-
-    if (options.queue) {
-        queue.initClients();
-    }
-
-    if (options.ipc) {
-        if (app.isPrimary) {
-            ipc.initServer();
-        } else {
-            ipc.initWorker();
-        }
-    }
-
-    if (options.api) {
-        api.init()
-    }
-
-    if (options.jobs) {
-        if (app.isPrimary) {
-            jobs.initServer(options);
-        } else {
-            jobs.initWorker(options);
-        }
-    }
-
-    if (options.events) {
-        events.initWorker(options);
-    }
-
-    if (options.worker) {
-        jobs.initWorker(options);
-    }
-
-}
-
-exports.init = function(options, callback)
-{
-    options = Object.assign({}, options, { nodbconf: 1, config: __dirname + "/bkjs.conf" });
+    options = Object.assign({}, options, { config: __dirname + "/bkjs.conf" });
 
     api.session.secret = lib.random();
 
@@ -61,18 +23,16 @@ exports.init = function(options, callback)
         app.addModule(mock);
     }
 
-    app.init(options, async () => {
+    app.start(options, async () => {
         lib.makePathSync(app.tmpDir);
-        await initServices(options);
         setTimeout(callback || lib.noop, options.delay || 500);
     });
-
 }
 
-exports.ainit = async function(options)
+exports.astart = async function(options)
 {
     return new Promise((resolve, reject) => {
-        exports.init(options, resolve);
+        exports.start(options, resolve);
     })
 }
 
@@ -80,11 +40,13 @@ exports.stop = function(options, callback)
 {
     if (typeof options == "function") callback = options, options = null;
 
-    lib.killWorkers();
     app.stop(options, (err) => {
         const info = process.getActiveResourcesInfo();
-        if (info.length > 2) console.log("ACTIVE RESOURCES:", info);
+        if (info.length > 2) console.log("ACTIVE RESOURCES:", process.pid, info);
+
         lib.call(callback, err);
+
+        if (lib.isWorker) process.exit();
     });
 }
 
@@ -93,6 +55,19 @@ exports.astop = async function(options)
     return new Promise((resolve, reject) => {
         exports.stop(options, resolve);
     })
+}
+
+exports.startPrimary = function(roles)
+{
+    jobs.workers = 1;
+    return exports.start({ roles, config: __dirname + "/bkjs.conf" }, () => {
+
+        process.on("worker:exit", () => {
+            if (!lib.getWorkers().length) {
+                process.exit();
+            }
+        });
+    });
 }
 
 // Generic access checker to be used in tests, accepts an array in .config with urls to check
@@ -186,7 +161,9 @@ exports.acheckAccess = async function(options)
 
 exports.testJob = function(options, callback)
 {
-    logger.logger("info", "testJob:", "start", options);
+    var timer, interval, done;
+
+    logger.logger("info", "testJob:", "jobs", "start", options);
     if (options.dead) return;
 
     if (options.err_expires > 0 && Date.now() > options.err_expires) {
@@ -194,12 +171,10 @@ exports.testJob = function(options, callback)
         delete options.err;
     }
 
-    var timer, interval, done;
-
     if (options.cancel) {
         timer = setTimeout(() => {
             done = 1;
-            logger.info("testJob:", "end", options);
+            logger.info("testJob:", "jobs", "end", options);
             if (options.file) {
                 fs.appendFileSync(options.file, `${Date.now()} ${options.data} timeout\n`);
             }
@@ -210,6 +185,7 @@ exports.testJob = function(options, callback)
             if (done) {
                 clearInterval(interval);
             } else
+
             if (modules.jobs.isCancelled(options.cancel)) {
                 clearTimeout(timer);
                 clearInterval(interval);
@@ -224,7 +200,7 @@ exports.testJob = function(options, callback)
     if (options.timeout_rand) {
         timer = setTimeout(() => {
             done = 1;
-            logger.info("testJob:", "end;", options);
+            logger.info("testJob:", "jobs", "end;", options);
             if (options.file) {
                 fs.appendFileSync(options.file, `${Date.now()} ${options.data} timeout_rand\n`);
             }
@@ -235,7 +211,7 @@ exports.testJob = function(options, callback)
     if (options.timeout) {
         timer = setTimeout(() => {
             done = 1;
-            logger.info("testJob:", "end", options);
+            logger.info("testJob:", "jobs", "end", options);
             if (options.file) {
                 fs.appendFileSync(options.file, `${Date.now()} ${options.data} timeout\n`);
             }
@@ -249,14 +225,14 @@ exports.testJob = function(options, callback)
 
     if (!timer && !interval) {
         done = 1;
-        logger.info("testJob:", "end", options);
+        logger.info("testJob:", "jobs", "end", options);
         callback(options.err);
     }
 }
 
 exports.testEvent = function(event, callback)
 {
-    logger.logger("info", "testEvent:", event);
+    logger.info("testEvent:", "events", event);
     const data = event.data;
     if (data?.file) {
         fs.appendFileSync(data.file, `${Date.now()} ${event.received} ${data.data}\n`);

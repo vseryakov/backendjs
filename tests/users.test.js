@@ -1,7 +1,7 @@
 /* global  */
 
 const { describe, it, before, after } = require('node:test');
-const { acheckAccess, ainit } = require("./utils");
+const { acheckAccess, astart } = require("./utils");
 const { app, api, lib } = require("../");
 
 const roles = process.env.BKJS_ROLES || "users,sqlite";
@@ -12,7 +12,7 @@ let authorization = lib.uuid();
 describe('Users middleware tests', async () => {
 
     before(async () => {
-        await ainit({ api: 1, noipc: 1, roles });
+        await astart({ api: 1, roles });
 
         api.app.use("#0", "*", (context, next) => {
             context.setCookie("test", "test");

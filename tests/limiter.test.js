@@ -1,44 +1,46 @@
 
+/**
+ * To test different caches:
+ *
+ * Default is local cache.
+ *
+ * Worker: `BKJS_ROLES=redis node --test tests/limiter.test.js`
+ *
+ * Redis: `BKJS_ROLES=worker node --test tests/limiter.test.js`
+ */
+
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { app, lib, cache } = require("../");
-const { ainit } = require("./utils");
-const cluster = require("node:cluster");
+const { lib, cache } = require("../");
+const { astart, astop, startPrimary } = require("./utils");
 
 const roles = process.env.BKJS_ROLES || "local";
 const cacheName = lib.split(roles).at(-1);
 
-app.noRestart = app.exitOnEmpty = true;
+if (lib.isPrimary && cacheName === "worker") {
+
+    return startPrimary(roles);
+}
 
 describe("Limiter tests", async () => {
 
-    if (cluster.isPrimary && cacheName === "worker") {
-        return app.start({ server: 1, roles, config: __dirname + "/bkjs.conf" }, () => {
-            process.exit();
-        });
-    }
-
     const opts = {
+        cacheName,
         name: `test${cacheName == "worker" ? process.pid : ""}`,
         rate: 1,
         max: 1,
         interval: 100,
-        cacheName,
         pace: 5,
         count: 5,
         delays: 4,
     };
 
     before(async () => {
-        await ainit({ nodb: 1, ipc: 1, cache: 1, roles: process.env.BKJS_ROLES });
+        await astart({ roles });
     });
 
     after(async () => {
-        await app.astop();
-
-        if (cluster.isWorker) {
-            process.exit();
-        }
+        await astop();
     });
 
     await it("should delay the pace", async () => (

@@ -2,13 +2,13 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { app, aws } = require("../");
-const { ainit } = require("./utils");
+const { astart } = require("./utils");
 
 describe("AWS tests", async () => {
 
 
     before(async () => {
-        await ainit({})
+        await astart({})
     });
 
     after(async () => {

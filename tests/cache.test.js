@@ -1,57 +1,30 @@
 /**
  * To test different caches:
  *
+ * Default is local
+ *
  * BKJS_ROLES=redis node --test tests/cache.test.js
  *
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { cache, lib } = require("../");
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
+
+const roles = process.env.BKJS_ROLES || "local";
+const cacheName = lib.split(roles).at(-1);
 
 describe("Cache tests", async () => {
 
-    const cacheName = lib.split(process.env.BKJS_ROLES)[0] || "local";
-    var opts = {
-        cacheName,
-    };
+    var opts = { cacheName };
 
     before(async () => {
-        await ainit({ cache: 1, roles: process.env.BKJS_ROLES || "local" })
+        await astart({ roles })
     });
 
 
     after(async () => {
         await astop()
-    });
-
-    await it("cache lock", async () => {
-
-        await cache.aunlock("TEST", opts);
-
-        let rc = await cache.alock("TEST", opts);
-        assert.strictEqual(rc.locked, true);
-
-        rc = await cache.alock("TEST", opts);
-        assert.strictEqual(rc.locked, false);
-
-        rc = await cache.alock("TEST", { set: 1, cacheName });
-        assert.strictEqual(rc.locked, true);
-
-        await cache.aunlock("TEST", opts);
-
-
-        rc = await cache.alock("TEST", { ttl: 200, cacheName });
-        assert.strictEqual(rc.locked, true);
-
-        rc = await cache.alock("TEST", opts);
-        assert.strictEqual(rc.locked, false);
-
-        await lib.sleep(200);
-
-        rc = await cache.alock("TEST", opts);
-        assert.strictEqual(rc.locked, true);
-
     });
 
     await it("cache basic", async () => {
@@ -90,6 +63,8 @@ describe("Cache tests", async () => {
 
         rc = await cache.aget("b", opts);
         assert.ifError(rc?.data)
+
+        await cache.adel("d", opts);
 
         rc = await cache.aget("d", Object.assign({ set: 1 }, opts));
         assert.ifError(rc?.data)

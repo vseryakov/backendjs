@@ -1,7 +1,7 @@
 'use strict';
 
 const { describe, it, before, after } = require('node:test');
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 const { api, lib, logger } = require("../");
 const assert = require('node:assert/strict');
 const WS = require(__dirname + "/../dist/ws");
@@ -11,7 +11,7 @@ describe('Websocket tests', async () => {
     let ws, message, session;
 
     before(async () => {
-        await ainit({ api: 1, noipc: 1, roles: "users,sqlite" })
+        await astart({ api: 1, roles: "users,sqlite" })
 
         api.app.all("/ws/*", (context) => {
             logger.debug("ws.test", context.method, context.path, context.params);

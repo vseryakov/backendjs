@@ -17,7 +17,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 const { api, lib, middleware } = require("../");
 
 const sso = middleware.sso;
@@ -30,7 +30,7 @@ describe("SSO Google localhost", { skip: !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SEC
     const loggedIn = new Promise(resolve => { done = resolve });
 
     before(async () => {
-        await ainit({ api: 1, cache: 1, noipc: 1, roles: process.env.BKJS_ROLES || "users,sqlite,sso" });
+        await astart({ api: 1, cache: 1, noipc: 1, roles: process.env.BKJS_ROLES || "users,sqlite,sso" });
         Object.assign(sso.providers.google, { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET });
 
         api.app.get("/app/1", (context) => {

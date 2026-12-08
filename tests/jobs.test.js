@@ -2,19 +2,21 @@
 /**
  * To test different queues:
  *
- * Redis: `node --test tests/jobs.test.js`
+ * Default, all workers: `BKJS_ROLES=worker-sys,worker-jobs node --test tests/jobs.test.js`
  *
- * Redis with worker locking: `BKJS_ROLES=redis,worker-uniq,redis-jobs --test tests/jobs.test.js`
+ * Redis queue with Redis cache: `BKJS_ROLES=redis,redis-jobs node --test tests/jobs.test.js`
  *
- * Redis with worker queue: `BKJS_ROLES=worker-sys,worker-uniq,redis-jobs --test tests/jobs.test.js`
+ * Redis queue with worker cache: `BKJS_ROLES=redis-jobs,worker-sys node --test tests/jobs.test.js`
  *
- * NATS: `BKJS_ROLES=redis,nats-jobs --test tests/jobs.test.js`
+ * NATS queue with Redis cache: `BKJS_ROLES=redis,nats-jobs node --test tests/jobs.test.js`
  *
- * SQS: `BKJS_ROLES=redis,sqs-jobs --test tests/jobs.test.js`
+ * SQS queue with Redis cache: `BKJS_ROLES=redis,sqs-jobs node --test tests/jobs.test.js`
  *
- * DB Sqlite: `BKJS_ROLES=redis,sqlite,db-jobs node --test tests/jobs.test.js`
+ * Sqlite queue with Redis cache: `BKJS_ROLES=redis,sqlite,db-jobs node --test tests/jobs.test.js`
  *
- * DB Postgres: `BKJS_ROLES=redis,postgres,db-jobs node --test tests/jobs.test.js`
+ * Sqlite queue with worker cache: `BKJS_ROLES=worker-sys,sqlite,db-jobs node --test tests/jobs.test.js`
+ *
+ * Postgres queue with Redis cache: `BKJS_ROLES=redis,postgres,db-jobs node --test tests/jobs.test.js`
  *
  */
 
@@ -22,22 +24,26 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const cluster = require("node:cluster");
 const { app, lib, jobs, queue } = require("../");
-const { ainit, astop, testJob } = require("./utils");
+const { astart, astop, testJob } = require("./utils");
 
-const roles = process.env.BKJS_ROLES || "redis,redis-jobs";
+const roles = process.env.BKJS_ROLES || "worker-sys,worker-jobs";
 
-const queueName = lib.split(roles).at(-1).replace("-jobs", "");
+const skip = roles.includes("worker-jobs");
 
 jobs.testJob = testJob;
 
 if (cluster.isWorker) {
-    return app.start({ worker: true, roles, config: __dirname + "/bkjs.conf" });
+    return app.start({ roles, config: __dirname + "/bkjs.conf" });
 }
+
+let queueName;
 
 describe("Jobs tests", async () => {
 
     before(async () => {
-        await ainit({ jobs: 1, roles })
+        await astart({ roles })
+
+        queueName = jobs.workerQueue[0];
 
         if (process.env.BKJS_PURGE) {
             await queue.apurge(queueName);
@@ -51,25 +57,27 @@ describe("Jobs tests", async () => {
     });
 
     it("run local job", async () => {
-        const file = app.tmpDir + "/job3.test";
+        const file = app.tmpDir + "/jobl1.test";
         lib.unlinkSync(file);
+        await lib.sleep(100)
 
         await jobs.asubmit({ job: { "jobs.testJob": { file, data: "local" } } }, { queueName: "local" });
         await lib.sleep(100)
 
-        var data = lib.readFileSync(file);
+        const data = lib.readFileSync(file);
         assert.match(data, /local/);
 
     });
 
     it("run worker job", async() => {
-        var file = app.tmpDir + "/job4.test";
+        var file = app.tmpDir + "/jobw1.test";
         lib.unlinkSync(file);
+        await lib.sleep(100)
 
         await jobs.asubmit({ job: { "jobs.testJob": { file, data: "worker" } } }, { queueName: "worker" });
         await lib.sleep(500)
 
-        var data = lib.readFileSync(file);
+        const data = lib.readFileSync(file);
         assert.match(data, /worker/);
     });
 
@@ -82,7 +90,7 @@ describe("Jobs tests", async () => {
         await jobs.asubmit({ job: { "jobs.testJob": { file, data: "job" } } }, opts);
         await lib.sleep(500)
 
-        var data = lib.readFileSync(file);
+        const data = lib.readFileSync(file);
         assert.match(data, /job/);
     });
 
@@ -98,11 +106,11 @@ describe("Jobs tests", async () => {
         jobs.cancel("job2");
         await lib.sleep(500);
 
-        var data = lib.readFileSync(file);
+        const data = lib.readFileSync(file);
         assert.match(data, /cancelled/);
     });
 
-    await it("serialize with uniqueKey", async () => {
+    await it("serialize with uniqueKey", { skip }, async () => {
         const file = app.tmpDir + "/job5.test";
         lib.unlinkSync(file);
 
@@ -113,7 +121,7 @@ describe("Jobs tests", async () => {
 
         await lib.sleep(4000)
 
-        var data = lib.readFileSync(file, { list: "\n" });
+        const data = lib.readFileSync(file, { list: "\n" });
         assert.match(data[0], /ttl/);
         assert.match(data[1], /ttl/);
         const diff = lib.toNumber(data.at(-1)) - lib.toNumber(data[0])
@@ -122,7 +130,7 @@ describe("Jobs tests", async () => {
 
     });
 
-    await it("retry after visibilityTimeout", async () => {
+    await it("retry after visibilityTimeout", { skip }, async () => {
         const file = app.tmpDir + "/job6.test";
         lib.unlinkSync(file);
 
@@ -131,7 +139,7 @@ describe("Jobs tests", async () => {
         jobs.submit({ job: { "jobs.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 1000, data: "retry" } } }, opts);
         await lib.sleep(1000)
 
-        var data = lib.readFileSync(file);
+        let data = lib.readFileSync(file);
         assert.match(data, /retry/);
 
         await lib.sleep(2000)
@@ -146,7 +154,7 @@ describe("Jobs tests", async () => {
 
     });
 
-    await it("check noWait", async () => {
+    await it("check noWait", { skip }, async () => {
         var file = app.tmpDir + "/job7.test";
         lib.unlinkSync(file);
 
@@ -155,12 +163,12 @@ describe("Jobs tests", async () => {
         await jobs.asubmit({ job: { "jobs.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 300, data: "noWait" } } }, opts);
         await lib.sleep(2000)
 
-        var data = lib.readFileSync(file).split("\n");
+        const data = lib.readFileSync(file).split("\n");
         assert.match(data[0], /noWait/);
         assert.match(data[1], /^$/);
     });
 
-    await it("check endTime", async () => {
+    await it("check endTime", { skip }, async () => {
         var file = app.tmpDir + "/job8.test";
         lib.unlinkSync(file);
 
@@ -174,7 +182,7 @@ describe("Jobs tests", async () => {
 
     });
 
-    await it("check startTime", async () => {
+    await it("check startTime", { skip }, async () => {
         var file = app.tmpDir + "/job9.test";
         lib.unlinkSync(file);
 

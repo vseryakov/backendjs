@@ -8,7 +8,7 @@
 const { it, describe, before, after } = require('node:test');
 const assert = require('node:assert');
 const { api, app, files, lib } = require("../");
-const { ainit, astop, acheckAccess } = require("./utils");
+const { astart, astop, acheckAccess } = require("./utils");
 const fs = require("node:fs");
 
 describe('Files tests', async () => {
@@ -48,7 +48,7 @@ describe('Files tests', async () => {
             }
         });
 
-        await ainit({ api: 1, nodb: 1, noipc: 1 })
+        await astart({ api: 1, nodb: 1, noipc: 1 })
     });
 
     after(async () => {

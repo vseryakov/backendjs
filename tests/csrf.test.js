@@ -1,7 +1,7 @@
 /* global  */
 
 const { describe, it, before, after } = require('node:test');
-const { acheckAccess, ainit } = require("./utils");
+const { acheckAccess, astart } = require("./utils");
 const { app, api } = require("../");
 
 const roles = process.env.BKJS_ROLES || "csrf";
@@ -9,7 +9,7 @@ const roles = process.env.BKJS_ROLES || "csrf";
 describe('CSRF checks', async () => {
 
     before(async () => {
-        await ainit({ api: 1, nodb: 1, noipc: 1, roles })
+        await astart({ api: 1, roles })
         api.app.all("/test", (context) => { context.send(200, "test") })
         api.app.all("/test/*", (context) => { context.send(200, "test") })
     });

@@ -13,7 +13,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { db, lib } = require("../");
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 
 const roles = process.env.BKJS_ROLES || "sqlite";
 
@@ -98,7 +98,7 @@ var pool, config;
 describe("DB tests", async () => {
 
     before(async () => {
-        await ainit({ cache: true, roles })
+        await astart({ roles })
 
         db.tables = {};
         db.describeTables(tables);

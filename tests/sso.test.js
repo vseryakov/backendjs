@@ -3,7 +3,7 @@
 const { describe, it, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 const { api, lib, middleware } = require("../");
 
 const sso = middleware.sso;
@@ -129,7 +129,7 @@ describe("SSO middleware", async () => {
         publicJwk = { ...await crypto.subtle.exportKey("jwk", publicKey), kid: "k1" };
         privateJwk = { ...await crypto.subtle.exportKey("jwk", privateKey), kid: "k1", alg: "ES256" };
 
-        await ainit({ api: 1, cache: 1, noipc: 1, roles });
+        await astart({ api: 1, cache: 1, noipc: 1, roles });
         api.app.all("/app/1", (context) => { context.send(200, "app") });
         setupIdp();
     });

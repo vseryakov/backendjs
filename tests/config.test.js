@@ -93,9 +93,10 @@ line2=line2
         logger.debug("config:", cache._config);
         assert.partialDeepStrictEqual(cache._config.q, { count: 10, interval: 100, visibilityTimeout: 1000 })
 
-        cache.shutdown();
-        cache.initClients();
-        var q = cache.getClient("");
+        cache.shutdownProcess();
+        cache.init();
+
+        let q = cache.getClient("");
         assert.strictEqual(q.options.count, 2)
 
         app.parseArgs(["-cache-default-options-visibilityTimeout", "99", "-cache-default", "local://default?bk-count=10"]);

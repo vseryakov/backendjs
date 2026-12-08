@@ -81,7 +81,7 @@ const logwatcher = {
 };
 module.exports = logwatcher;
 
-logwatcher.shutdown = function(options, callback)
+logwatcher.shutdownProcess = function(options, callback)
 {
     clearInterval(this._interval);
     delete this._interval;

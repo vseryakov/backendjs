@@ -31,9 +31,12 @@ case "$BKJS_CMD" in
         tar -C $path --strip-components=1 -xzf $tgz
         [ "$?" != "0" ] && exit 1
     else
-        ver=$(get_arg -version v26.13.0)
+        ver=$(get_arg -version)
         [ "$OS_ARCH" = "amd64" ] && arch=x64 || arch=$OS_ARCH
         platform=$(to_lower $PLATFORM)
+        if [ -z "$ver" ]; then
+            ver=$(curl -s https://nodejs.org/dist/latest/|grep $platform-$arg.tar.gz|grep -Eo 'node-[^-]+'|cut -f2 -d-)
+        fi
         curl -L -o node.tgz https://nodejs.org/dist/$ver/node-$ver-$platform-$arch.tar.gz
         [ "$?" != "0" ] && exit 1
         tar -C $path --strip-components=1 -xzf node.tgz

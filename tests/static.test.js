@@ -3,14 +3,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { describe, it, before, after } = require('node:test');
-const { acheckAccess, ainit, astop } = require("./utils");
+const { acheckAccess, astart, astop } = require("./utils");
 const { api, files, lib } = require("../");
 const staticMiddleware = require("../lib/middleware/static");
 
 describe('Static tests', async () => {
 
     before(async () => {
-        await ainit({ api: 1, nodb: 1, noipc: 1, roles: "static" })
+        await astart({ api: 1, roles: "static" })
 
         await files.astore(Buffer.from("index.html"), "index.html");
 

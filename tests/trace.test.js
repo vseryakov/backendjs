@@ -1,7 +1,7 @@
 
 const { describe, it, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { ainit, astop } = require("./utils");
+const { astart, astop } = require("./utils");
 const { api, lib, middleware } = require("../");
 
 describe('Trace middleware tests', async () => {
@@ -21,7 +21,7 @@ describe('Trace middleware tests', async () => {
     }
 
     before(async () => {
-        await ainit({ api: 1, nodb: 1, noipc: 1, roles: "trace" });
+        await astart({ api: 1, roles: "trace" });
         host = "http://127.0.0.1:" + api.port;
         url = host + "/v1/traces";
 

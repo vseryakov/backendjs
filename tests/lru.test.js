@@ -53,6 +53,18 @@ describe('LRUCache', () => {
         assert.equal(lru.map.size, 0);
     });
 
+    it('pops an existing key', () => {
+        const lru = new lib.LRUCache(10);
+
+        lru.put('a', 1);
+
+        const [a] = lru.pop('a')
+
+        assert.equal(a, 1);
+        assert.equal(lru.get('a'), undefined);
+        assert.equal(lru.map.size, 0);
+    });
+
     it('returns false when deleting a missing key', () => {
         const lru = new lib.LRUCache(10);
 
@@ -85,7 +97,7 @@ describe('LRUCache', () => {
         lru.put('valid', 3, Date.now() + 60000);
         lru.put('plain', 4);
 
-        assert.equal(lru.clean(), 2);
+        assert.equal(lru.cleanup(), 2);
         assert.equal(lru.get('expired1'), undefined);
         assert.equal(lru.get('expired2'), undefined);
         assert.equal(lru.get('valid'), 3);

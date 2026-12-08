@@ -1,12 +1,12 @@
 /* global  */
 
 const { describe, it, before, after } = require('node:test');
-const { acheckAccess, ainit, astop } = require("./utils");
+const { acheckAccess, astart, astop } = require("./utils");
 
 describe('Routing tests', async () => {
 
     before(async () => {
-        await ainit({ api: 1, nodb: 1, noipc: 1, roles: "routing" })
+        await astart({ api: 1, roles: "routing" })
     })
 
     await it("checks routing endpoints", async () => {

@@ -290,13 +290,13 @@ case "$BKJS_CMD" in
     exit
     ;;
 
-  stop-api)
-    pids=$(get_pids server)
+  stop-worker)
+    pids=$(get_pids app)
     [ -n "$pids" ] && kill -s USR2 $pids
     exit
     ;;
 
-  stop-web|stop-server|stop-worker)
+  stop-app|stop-api|stop-jobs)
     name=${BKJS_CMD:5}
     [ -z "$name" ] && exit 0
     pids=$(get_pids $name)
@@ -304,7 +304,7 @@ case "$BKJS_CMD" in
     exit
     ;;
 
-  run|run-server|server|watch|sh|shell|bksh|run-none|none)
+  run|watch|sh|shell|bksh)
     script=$(get_arg --js)
     [ -z "$script" -a -f app.js ] && script=app.js
     [ -z "$script" ] && script=$BKJS_DIR/lib/index.js
@@ -312,15 +312,8 @@ case "$BKJS_CMD" in
     debug Starting $NODE_ARGS $script $BKJS_RUN_ARGS $@
 
     case "$BKJS_CMD" in
-     run-none|none)
-        ;;
-
-     run-server|server)
-        exec node $NODE_ARGS $script -syslog -daemon -server $BKJS_RUN_ARGS "$@"
-        ;;
-
      watch)
-        exec node $NODE_ARGS $script -server -watch $BKJS_RUN_ARGS "$@"
+        exec node $NODE_ARGS $script -watch $BKJS_RUN_ARGS "$@"
         ;;
 
      sh|shell|bksh)
@@ -348,14 +341,13 @@ case "$BKJS_CMD" in
     echo
     echo "  start - run on instance start, processed by all scripts as start-hook"
     echo "  stop - kill all backend processes"
-    echo "  stop-web - kill web processes at once so they will restart with possibly updated modules"
-    echo "  stop-worker - kill worker processes at once so they will restart with possibly updated modules"
-    echo "  stop-api - graceful API servers restart, drain all connections and restart one at a time, workers will restart after finishing jobs"
+    echo "  stop-api - kill api workers all at once so they will restart with possibly updated modules"
+    echo "  stop-jobs - kill jobs workers all at once so they will restart with possibly updated modules"
+    echo "  stop-worker - graceful API servers restart, drain all connections and restart one at a time, workers will restart after finishing jobs"
     echo ""
     echo "  shell - run backend REPL in the current backend directory, works with the backend core or local app.js application"
-    echo "  server - run the backend server process which starts web and job workers if configured"
     echo "  watch - run the backend in watcher and server mode with all source files being monitored for changes, the server is restarts on any change automatically"
-    echo "  run - run local backend with provided arguments"
+    echo "  run - run local server with provided arguments"
     echo ""
     echo "  help - show shell commands"
     echo "  env - show all environment variables"
