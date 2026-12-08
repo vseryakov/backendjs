@@ -47,8 +47,7 @@ myapp/
 The primary way to add functionality to the backend is via external modules specific to the backend,
 these modules are loaded on startup from the local subdirectory **modules/** where the backendjs was started.
 
-The format is the same as for regular Node.js modules and only top level .js/.cjs files are loaded on the backend startup, but can be configured to
-go deeper with **app-modules-depth** config.
+The format is the same as for regular Node.js modules and only top level .js/.cjs files are loaded on the backend startup, but can be configured to go deeper with **app-modules-depth** config.
 
 Once loaded they have the same access to the backend as the rest of the code, the only difference is that they reside in the backend home and
 can be shipped regardless of the npm, node modules and other env setup.
@@ -56,14 +55,13 @@ can be shipped regardless of the npm, node modules and other env setup.
 All modules are exposed in the top level {@link module:modules} except files that start with underscore.
 
 This is how to access modules by name without involving Javascript import/export, also this allows
-dynamically detect module at runtime, the app can be bundled with subset of modules only to implement a service,
-this way allows not to hard code imports in the code.
+dynamically detect module at runtime and send messages to modules, the app can be bundled with subset
+of modules only to implement a service, this way allows not to hard code imports in the code.
 
 By having module names contain dots it is possible to create a module hierarchy, for example
 modules with names billing.invoice, billing.stripe can be accessed like this:
 
-**⚠️ NOTE: At this moment loadable modules are supported only in CJS mode, so if your project is type of "module" name all files under `modules/`
-with `.cjs` extention.**
+**⚠️ NOTE: At this moment loadable modules are supported only in CJS mode, so if your project is type of "module" name all files under `modules/` with `.cjs` extention.**
 
 ```js
 // modules/billing_invoice.js
@@ -96,8 +94,11 @@ modules.billing.stripe.request({...})
 
 ## NPM packages as modules
 
-Such modules will NOT be loaded via **require()** but by the backendjs {@link module:app.loadModules} machinery, which still uses `require`,
-the use of NPM packages is just to keep different modules separate from each other and distribute in established ways.
+NPM packages will NOT be loaded via **require()** but by the backendjs {@link module:app.loadModules} machinery,
+which still uses `require`, the use of NPM packages is just to keep different backendjs specific modules separate from
+each other and distribute in established ways via npm and package.json.
+
+The only reason to do it if such packages contain code in the `modules/**` folder and have package specific bkjs.conf.
 
 The config parameter **app-import** can be used to specify NPM package names to be loaded separated by comma, as with the default
 application structure all subfolders inside each NPM package will be added to the core:
@@ -113,10 +114,9 @@ Although such config files will not be reloaded on changes, when NPM installs or
 
 Another reason modules are exposed in **modules** module is ability to "send" messages to modules, or "run methods" how it is
 called in the backendjs via {@link module:app.runMethods} function. This is a simple way to pass messages between modules without knowing
-who will receive.
+who will receive it.
 
-This is for in-process messaging only, backendjs has the ability to pass messages via Redis pub/sub {@link module:ipc.broadcast} between processes which then
-can be forwarded to modules.
+This is for in-process messaging only, backendjs has the ability to pass messages via Redis/NATS/Worker pub/sub {@link module:app.broadcast} between processes which then can be forwarded to workers.
 
 All such methods must be defined as a function ***(options, callback)*** where the options is a generic object with whatever
 convention by each method and the callback must be called in order to pass control to other methods.
@@ -175,65 +175,60 @@ function onWebhook(context)
 
 ### Default methods
 
-There are several predefined/reserved methods which backendjs uses for its own purposes and provide a known protocol for module lifecycle.
+There are several predefined/reserved methods which backendjs uses for its own purposes and
+provide a known protocol for module lifecycle.
 
-```js
-function configure(options, callback)
-```
-
-Called after all config files are loaded and command line args are parsed, home directory is set but before the db is initialized,
-the primary purpose of this early call is to setup environment before connecting to the database.
-
-This is called regardless of the server started and intended to initialize the common environment before the database and other subsystems are initialized.
+**All reserved methods must call the callback in order to pass control to other modules and returen to the event loop.**
 
 ```js
 function configureModule(options, callback)
 ```
 
-Called after the {@link module:app.init} has been initialized successfully, this can be defined in the modules to add additional
-init steps that all processes require to have. All database pools and other configuration is ready at this point.
+Called after all config files are loaded and command line args are parsed, home directory is set but before the db is initialized,
+the primary purpose of this early call is to setup environment before connecting to the database.
 
-This method is called regardless of what kind of server is about to start, it is always called before starting a server or shell.
-
-```js
-function configureMiddleware(options, callback)
-```
-
-Called during the server initialization. This is a chance to install custom middleware.
-
-NOTE: **api.app** refers to the router instance.
+This method is called by {@link module:app.init} in all processes at the same time (parallel).
 
 ```js
-function configureWebServer(options, callback)
+function configureProcess(options, callback)
 ```
 
-Called during the Web server startup to create additional servers like websocket in addition to the default HTTP(s) servers.
+Called after the {@link module:app.configureModule} has been called, this can be defined in the modules to add additional
+init steps that all processes require to have.
 
-This is only called in the server process.
+All database pools and other configuration may be ready at this point which
+includes the config database applied parameters.
+
+This method is called {@link module:app.init} in all processes one module at a time (series).
 
 ```js
-function configureWebsocketUpgrade(req, callback)
+function shutdownProcess(options, callback)
 ```
 
-Called during WebSocket upgrade after the request is authenticated but before making actual HTTP upgrade.
+Runs the shutdown sequence in every process in parallel. This method is called by {@link module:app.stop}.
 
 ```js
-function configureWebsocketRequest(req, callback)
+function configureApp(options, callback)
 ```
 
-Called before processing a request via WebSocket connection.
+Configure the main server process after all modules have been confgiured.
+
+This method is called by {@link module:app.start}.
 
 ```js
-function configureServer(options, callback)
+function shutdownApp(options, callback)
 ```
 
-Called during the server process startup, this is the process that monitors the worker jobs and performs jobs scheduling.
+Runs the main app shutdown sequence.
+
+Called {@link module:app.stop} during the app process shutdown, this is the main app process that monitors
+the worker jobs and performs jobs scheduling.
 
 ```js
 function configureWorker(options, callback)
 ```
 
-Called on job worker process startup after the tables are initialized and it is ready to process jobs.
+Called by {@link module:app.start} on job worker process startup after the tables are initialized and it is ready to process jobs.
 
 ```js
 function shutdownWorker(options, callback)
@@ -251,7 +246,34 @@ supported by the standard shell. Setting options.done to 1 will stop the shell, 
 been processed.
 
 ```js
-function configureCollectStats(options, callback)
+function configureMiddleware(options, callback)
+```
+
+Called during the Web server initialization by {@link module:api.init}. This is a chance to install custom middleware.
+
+NOTE: **api.app** refers to the router instance.
+
+```js
+function configureWebServer(options, callback)
+```
+
+Called by {@link module:api.init} during the Web server startup to create additional servers
+like websocket in addition to the default HTTP(s) servers.
+
+```js
+function configureWebsocketUpgrade(req, callback)
+```
+
+Called during WebSocket upgrade after the request is authenticated but before making actual HTTP upgrade.
+
+```js
+function configureWebsocketRequest(req, callback)
+```
+
+Called before processing a request via WebSocket connection.
+
+```js
+function configureStatsCollection(options, callback)
 ```
 
 Called by the {@link module:stats} module during collection phase.
@@ -262,21 +284,21 @@ Each module can add its own telemetry data to the **options.stats** object.
 function configureJob(options, callback)
 ```
 
-Called before executing a job, options is { queue, message }, returning an error will stop job processing.
+Called by {@link module:jobs.processJobMessage} before executing a job, options is { queue, message }, returning an error will stop job processing.
 
 ```js
-function finishJob(options, callback)
+function shutdownJob(options, callback)
 ```
 
 Called after a job is finished to possibly perform cleanup.
 
 
 ```js
-function configureUserSSO(options, callback)
+function configureUserLogin(options, callback)
 ```
 
-Called before adding a new SSO user, options are { user: { login, ... }, profile: {} },
-profile is OIDC profile with user info
+Called by {@link module:middleware/sso.getUser} before adding a new SSO user, options are { module, user: { login, ... }, profile: {} },
+profile is OIDC profile with user info. For SSO middlware the `module` is `middleware.sso`.
 
 ## Dependencies
 
@@ -310,7 +332,7 @@ A middleware is a function that takes {@link RequestContext} and either responds
 Implementing middleware is as simple as this:
 
 ```js
-function meMiddleware(context, next) {
+function myMiddleware(context, next) {
     if (context.user?.id) {
         return context.json({ name: context.user.name });
     }
@@ -322,7 +344,7 @@ api.app.use("GET", "/me", myMiddleware);
 ```
 
 Initializing middleware can be done at any time but mostly it is done inside a module `configureMiddleware`
-hook which is called by the backend after the API server is initialized.
+method which is called by the backend during the API server initialization.
 
 Default middleware modules are initialized in the order shown below by default, see each module for config parameters:
 
@@ -405,34 +427,28 @@ All sources provide plain text where each line contains one config parameter.
 
 # Backend runtime
 
-When the backendjs server starts in server or watch mode it spawns several processes that perform different tasks.
+When the backendjs server starts in app or watcher mode it spawns several processes that perform different tasks.
 
 There are 2 major tasks of the backend that can be run at the same time or in any combination:
-- a Web server (server) with Web workers (web) and/or job workers (worker)
+- a Web server (app) with Web workers (api) and/or job workers (jobs)
 
 This is the typical output from the ps command on Linux server:
 
 ```shell
-ec2-user    899  0.0  0.6 1073844 52892 ?  Sl   14:33   0:01 bkjs: server
-ec2-user    917  0.0  0.7 1072820 59008 ?  Sl   14:33   0:01 bkjs: web
-ec2-user    919  0.0  0.7 1072820 60792 ?  Sl   14:33   0:02 bkjs: web
-ec2-user    921  0.0  0.7 1072120 40721 ?  Sl   14:33   0:02 bkjs: worker
+ec2-user    899  0.0  0.6 1073844 52892 ?  Sl   14:33   0:01 bkjs: app
+ec2-user    917  0.0  0.7 1072820 59008 ?  Sl   14:33   0:01 bkjs: api
+ec2-user    919  0.0  0.7 1072820 60792 ?  Sl   14:33   0:02 bkjs: api
+ec2-user    921  0.0  0.7 1072120 40721 ?  Sl   14:33   0:02 bkjs: jobs
 ```
 
 To enable any task a command line parameter must be provided, it cannot be specified in the config file. The __bkjs__ utility supports several
 commands that simplify running the backend in different modes.
 
-- __bkjs start__ - this command is supposed to be run at the server startup as a service, it runs in the background and the monitors all tasks,
-   the env variable __BKJS_SERVER__ must be set in the profile to __server__ to start the server
 - __bkjs watch__ - runs the server and Web server in watcher mode checking all source files for changes, this is the common command to be used
    in development, it passes the command line switches: __-watch -server__
-- __bkjs server__ - this command is supposed to be run at the server startup, it runs in the background and the monitors all processes,
-   the command line parameters are: __-daemon -server -syslog__, web server and workers are started by default
-- __bkjs run__ - this command runs without other parameters, all additional parameters can be added in the command line, this command
-   is a barebone helper to be used with any other custom settings.
-- __bkjs run -api__ - this command runs a single process as web server, suitable for Docker
-- __bkjs run -worker__ - this command runs a single process worker, suitable for Docker
-- __bkjs shell__ or __bksh__ - start backendjs shell, no API or Web server is initialized, only the database pools
+- __bkjs run__ - runs the server, all additional parameters can be added in the command line, this command
+   is a barebone helper to be used with any other custom settings. Pass `-api` to start the Web server in the main process.
+- __bkjs shell__ or __sh__ - start backendjs shell, no API or Web server is initialized, only the database pools
 
 
 ## Environment variables
@@ -458,14 +474,6 @@ On startup some env variable will be used for initial configuration:
 * __git clone https://github.com/vseryakov/backendjs.git__
 
 * cd backendjs
-
-* if Node.js is already installed skip to the next section
-
-    * to install binary release run the command, it will install it into current dir as ./nodejs
-
-        `bin/bkjs install-node`
-
-* `npm install`
 
 * now run local server on port 8000 run command:
 

@@ -19,7 +19,7 @@ function myJob(options, callback) {
 A job is an object with a `job` property. The property maps a `"module.method"` string to its arguments:
 
 ```json
-{ "job": { "mymod.sendEmail": { to: "a@b.com", subject: "Hi" } } }
+{ "job": { "mymod.sendEmail": { "to": "a@b.com", "subject": "Hi" } } }
 ```
 
 A job can contain **multiple** tasks, and they'll run one by one:
@@ -27,8 +27,8 @@ A job can contain **multiple** tasks, and they'll run one by one:
 ```json
 {
     "job": {
-        "mymod.sendEmail": { to: "a@b.com" },
-        "mymod.logResult": { result: "done" }
+        "mymod.sendEmail": { "to": "a@b.com" },
+        "mymod.logResult": { "result": "done" }
     }
 }
 ```
@@ -142,12 +142,14 @@ queue-events = nats://host1 nats://host2
 To **stop** subscribing to a queue on workers, prefix the name with `-` or `!`:
 
 ```shell
-node index.js -jobs-worker-queue "-worker emails"   # unsubscribe worker, subscribe emails
+node index.js -jobs-worker-queue "!worker emails"   # unsubscribe worker, subscribe emails
 ```
 
 ### Default queue override
 
-Set `-jobs-global-queue myqueue` to force all submissions to one queue (ignores the per-call `queueName`). The `local` and `worker` queues are always ignored by the global override.
+Set `-jobs-global-queue myqueue` to force all submissions to one queue (ignores the per-call `queueName`).
+
+The `local` and `worker` queues are always ignored by the global override.
 
 ---
 
@@ -289,7 +291,7 @@ jobs-task-ignore = mymod.expensiveTask
 
 ## Cancellation
 
-To interrupt running jobs, broadcast a cancel key via IPC. Each job function should poll and respect it:
+To interrupt running jobs, broadcast a cancel key via `jobs.cancel`. Each job function should poll and respect it:
 
 ```js
 // From server or client
@@ -397,7 +399,7 @@ module.exports = {
     },
 
     // Called after a job finishes (err or success)
-    finishJob(options, callback) {
+    shutdownJob(options, callback) {
         // options = { queue, message, error, elapsed }
         console.log("Job finished in", options.elapsed, "ms");
         callback();
@@ -405,19 +407,19 @@ module.exports = {
 }
 ```
 
-`configureJob` runs **before** job execution and can abort it by returning an error. `finishJob` is parallel and direct — it will not slow down queue processing.
+`configureJob` runs **before** job execution and can abort it by returning an error.
+`shutdownJob` is parallel and direct — it will not slow down queue processing.
 
 You can also listen for job events via IPC messages without implementing a module method:
 
 ```js
-const { ipc } = require("backendjs");
 
-ipc.on("jobs:started", ({ job, queueName }) => console.log("started:", job, queueName));
-ipc.on("jobs:stopped", ({ job, err, queueName }) => console.log("stopped:", err ? "error" : "ok", queueName));
-ipc.on("jobs:task:started", ({ name, job }) => console.log("task started:", name));
-ipc.on("jobs:task:stopped", ({ name, job, err }) => console.log("task stopped:", name, err));
-ipc.on("jobs:nolock", ({ job, err, queueName }) => logger.warn("job blocked by lock:", job, err));
-ipc.on("jobs:dropped", ({ job, queueName }) => logger.info("job dropped:", job, queueName));
+process.on("jobs:started", ({ job, queueName }) => console.log("started:", job, queueName));
+process.on("jobs:stopped", ({ job, err, queueName }) => console.log("stopped:", err ? "error" : "ok", queueName));
+process.on("jobs:task:started", ({ name, job }) => console.log("task started:", name));
+process.on("jobs:task:stopped", ({ name, job, err }) => console.log("task stopped:", name, err));
+process.on("jobs:nolock", ({ job, err, queueName }) => logger.warn("job blocked by lock:", job, err));
+process.on("jobs:dropped", ({ job, queueName }) => logger.info("job dropped:", job, queueName));
 ```
 
 ---
@@ -427,7 +429,6 @@ ipc.on("jobs:dropped", ({ job, queueName }) => logger.info("job dropped:", job, 
 | Config | Default | Description |
 |--------|---------|-------------|
 | `jobs-workers` | `0` (auto = `cpuCount * workerCpuFactor`) | Number of processes to fork. `-1` disables workers. `0` = auto. |
-| `jobs-worker-cpu-factor` | `2` | Multiplier for auto worker count (`cpuCount × 2` by default). |
 | `jobs-worker-queue` | `worker` | Queue name(s) workers subscribe to. List = subscribe to all. |
 | `jobs-worker-delay` | `50` | ms to delay worker subscription start — prevents race on simultaneous starts. |
 | `jobs-worker-settings` | — | Passed to `cluster.setupMaster()`. |
@@ -435,7 +436,7 @@ ipc.on("jobs:dropped", ({ job, queueName }) => logger.info("job dropped:", job, 
 | `jobs-max-runtime` | `900000` | Max ms per job. Exceeding kills the worker. |
 | `jobs-max-lifetime` | `12 h` | Max ms a worker lives. Exits after current job, new worker spawned. |
 | `jobs-worker-options-<queue>` | — | Per-queue options passed to `queue.subscribeQueue`. |
-| `jobs-shutdown-timeout` | `50` | ms to wait during graceful worker shutdown. |
+| `jobs-exit-timeout` | `50` | ms to wait during graceful worker shutdown. |
 
 ### Graceful worker lifecycle
 
@@ -511,8 +512,8 @@ module.exports = {
         callback();
     },
 
-    // ── Job entry point ───────────────────────────────────────────────────
-    configureServer(options, callback) {
+    // ── App entry point ───────────────────────────────────────────────────
+    configureApp(options, callback) {
         // Start cron: process pending orders every minute
         jobs.scheduleCronjob({
             cron: "0 * * * * *",       // every minute
@@ -591,4 +592,4 @@ node index.js -jobs-worker-queue orders
 **Batch schedule:** `jobs.scheduleCronjobs("config", [ …jobs ])`
 **Cancel:** `jobs.cancel("key")` → broadcasts to all workers
 **Check cancel:** `jobs.isCancelled("key")`
-**Stats:** `jobs.metrics.running`, `jobs.metrics.err_count` (via `configureCollectStats`)
+**Stats:** `jobs.metrics.running`, `jobs.metrics.err_count` (via `configureStatsCollection`)

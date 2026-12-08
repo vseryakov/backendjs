@@ -13,8 +13,9 @@ The API module is the HTTP layer of backendjs. A request flows through a small t
 | `middleware.validate` | Validate query/body/path params (and optionally rate limit by a param value). |
 | `middleware.routing` | Config-driven URL rewrites and redirects. |
 | `middleware.static` | Serve static files from the configured web folders. |
-| `middleware.jwt` | JWT/JWKS authentication
-| `middleware.sso` | SSO with OAuth2 / OIDC provider
+| `middleware.jwt` | JWT/JWKS authentication |
+| `middleware.sso` | SSO with OAuth2 / OIDC provider |
+| `middleware/trace` | OTEL Tracing support |
 
 ```js
 const { api, middleware } = require("backendjs");

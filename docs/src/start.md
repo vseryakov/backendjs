@@ -74,6 +74,7 @@ const mod = {
 app.addModule(mod);
 
 app.start({ api: true });
+
 console.log('Server running on http://%s:%s/counter', api.bind, api.port);
 ```
 
