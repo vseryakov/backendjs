@@ -9,7 +9,7 @@
  */
 
 const { lib, logger } = require("backendjs");
-const color = require('backendjs/dist//color');
+const color = require('backendjs/dist/color');
 
 const image =
 

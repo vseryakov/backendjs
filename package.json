@@ -1,5 +1,5 @@
 {
-  "version": "1.0.2",
+  "version": "1.1.0",
   "author": "Vlad Seryakov",
   "name": "backendjs",
   "description": "A library for building backends",
@@ -21,11 +21,13 @@
     "./package.json": {
       "default": "./package.json"
     },
+    "./dist/*": "./dist/*.js",
+    "./dist/*.cjs": "./dist/*.cjs",
     "./lib/*": "./lib/*.js",
     "./lib/*.js": "./lib/*.js"
   },
   "peerDependencies": {
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "unix-dgram": "2.0.7",
     "web-push": "3.6.7",
     "@parse/node-apn": "7.1.0"
