@@ -62,7 +62,7 @@ case "$BKJS_CMD" in
     path=$(get_arg -path $HOME/.bkjs)
     mods=$path/lib/node_modules
     cp $mods/croner/dist/croner.cjs dist
-    esbuild --platform=node --bundle --outfile=dist/nodemailer.js $mods/nodemailer/lib/nodemailer.js
+    esbuild --platform=node --bundle --outfile=dist/nodemailer.js $mods/nodemailer/dist/cjs/nodemailer.js
     esbuild --platform=node --bundle --outfile=dist/formidable.js $mods/formidable/dist/index.cjs
     esbuild --platform=node --bundle --outfile=dist/redis.js $mods/redis/index.js
     esbuild --platform=node --bundle --outfile=dist/pg.js $mods/pg/lib/index.js

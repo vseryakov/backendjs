@@ -129,7 +129,7 @@ cat > bkjs.conf <<EOF
 app-log=info
 
 # connect to node repl to access web process
-app-repl-port-web=2090
+app-repl-port=2080
 
 # redirect /app endpoints to the main template
 middleware-routing-enable = true

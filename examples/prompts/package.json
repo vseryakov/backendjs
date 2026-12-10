@@ -12,7 +12,7 @@
  "scripts": {
     "symlink": "../../bin/bkjs install-symlink",
     "setup": "npm run symlink && bksh -db-create-tables -run-method models.seed",
-    "start": "bkjs run -server -watch",
+    "start": "bkjs run -api -watch",
     "bksh": "bksh"
  },
  "license": "BSD-3-Clause"

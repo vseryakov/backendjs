@@ -174,9 +174,10 @@ app.components.prompts = class extends app.AlpineComponent {
                 url: "",
 
                 edit(row) {
-                    this.id = row.id
-                    this.type = row.type
-                    this.url = row.url
+                    this.id = row?.id
+                    this.type = row?.type
+                    this.url = row?.url
+                    app.$("form").scrollIntoView();
                 },
 
                 del(row) {
@@ -203,9 +204,12 @@ app.components.prompts = class extends app.AlpineComponent {
         if (!body.id || !body.type) return popup.showAlert("id and type are required")
 
         const { err } = await app.fetch("/api/model/", { post: true, body });
-        if (err) return app.showToast("error", err);
+        if (err) return popup.showAlert(err);
 
         this.getModels();
+        popup.xdata.edit({});
+
+        return null;
     }
 
     toggle(prompt, collapse) {
