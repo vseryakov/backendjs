@@ -49,7 +49,7 @@ import { app, api, db, logger } from 'backendjs'
 
 4. **Job Queue & Event Processing**
    - Supports **SQS, NATS, DB and Redis queues** for job processing.
-   - Workers can be spawned to handle jobs asynchronously.
+   - Workers or threads can be spawned to handle jobs asynchronously.
    - Event-based architecture for real-time processing.
 
 5. **API Layer**
@@ -63,7 +63,7 @@ import { app, api, db, logger } from 'backendjs'
    - Automated instance/containers metadata retrieval and configuration.
 
 7. **Logging & Monitoring**
-   - Advanced logging with **syslog, file, and console support**.
+   - Advanced logging with **syslog, file, and console support**, supports redacting sensitive properties.
    - Metrics collection for **CPU, memory, network, and API performance**.
    - Integration with **Elasticsearch** for log aggregation.
    - Send metrics as OpenTelemetry JSON to OTLP collectors

@@ -425,6 +425,30 @@ All sources provide plain text where each line contains one config parameter.
  - `AWS Secrets Manager`: using parameter `aws-config-secrets` with a list of secrets to pull from AWS Secrets Manager
  - `AWS Systems Manager Parameters`: using parameter `aws-config-parameters` with a path for all parameters from AWS System Manager parameters store
 
+## Logger inspector
+
+The backendjs default logger uses internal custom inspector by using `lib.inspect` supports limits and redacting sensitive properties.
+
+By default compact mode is used which is kindof JSON stringified but without quotes and other extra punctuation.
+
+To use JSON output for structured logging set in bkjs.conf or other config source:
+
+```
+app-log-inspect = json
+```
+
+
+For local development using node's `util.inspect` may be more useful because it can go
+deep and print all possible object types of any size.
+
+**Be aware that it will print sensistive properties like keys or passwords.**
+
+To enable `util.inspect` set in local bkjs.conf:
+
+```
+app-log-inspect = 0
+```
+
 # Backend runtime
 
 When the backendjs server starts in app or watcher mode it spawns several processes that perform different tasks.
