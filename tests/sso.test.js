@@ -257,7 +257,7 @@ describe("SSO middleware", async () => {
         assert.equal(rc.resheaders.location, "/");
         assert.equal((await get("/app/1", flow.jar)).status, 200);
 
-        const user = await api.users.aget({ login: "sso:" + lib.hash(`github,,${idp.sub}`, "sha256", "hex") });
+        const user = await api.users.aget({ login: "sso:" + lib.hash(`github,${sso.providers.github.issuer},${idp.sub}`, "sha256", "hex") });
         assert.equal(user.data?.name, "Octo Cat");
     });
 

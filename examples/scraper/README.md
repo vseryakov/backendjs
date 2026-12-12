@@ -97,7 +97,7 @@ bkjs.conf            # Runtime, queue, db, files config
   npm run setup
   ```
 
-4. Create a config file $HOME/.bkjs.conf with Gemeni key
+4. Create a config file bkjs.conf.local with Gemeni key
 
    gemeni-apikey=A........
 

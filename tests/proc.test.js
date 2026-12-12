@@ -161,10 +161,10 @@ describe("findProcess / afindProcess", function () {
     });
   });
 
-  it("excludes the current pid", function (t, done) {
+  it("includes the current pid", function (t, done) {
     lib.findProcess({}, (err, list) => {
       assert.ifError(err);
-      assert.ok(!list.some((x) => x.pid === process.pid));
+      assert.ok(list.some((x) => x.pid === process.pid));
       done();
     });
   });
