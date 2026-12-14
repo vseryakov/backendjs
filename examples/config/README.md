@@ -1,4 +1,3 @@
-
 # Backend.js sample CRUD app with Alpine.js to manage config database
 
 Also it shows how to use SSO middleware to login with Google/Github

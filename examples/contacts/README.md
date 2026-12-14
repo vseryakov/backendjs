@@ -1,4 +1,3 @@
-
 # Contacts Example (BackendJS)
 
 Small CRUD contacts app built on BackendJS with a simple Alpine/Bootstrap UI and a REST API. Uses SQLite by default and can be switched to other backends via `bkjs.conf`.

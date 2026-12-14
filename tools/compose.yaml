@@ -191,6 +191,23 @@ services:
       - minio:/data
     restart: unless-stopped
 
+  ministack:
+    image: ministackorg/ministack
+    container_name: ministack
+    environment:
+      - PERSIST_STATE=1
+      - STATE_DIR=/data/ministack-state
+    env_file:
+      - path: $BKJS_HOME/bkjs.conf.ministack.local
+        required: false
+      - path: $BKJS_HOME/bkjs.conf.local
+        required: false
+    ports:
+      - "4566:4566"
+    volumes:
+      - ministack:/data
+    restart: unless-stopped
+
   extenddb:
     image: extenddb/extenddb-dev:latest
     env_file:
@@ -236,4 +253,5 @@ volumes:
   os-conf:
   dynamodb:
   extenddb:
+  ministack:
 
