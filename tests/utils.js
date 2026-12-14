@@ -9,19 +9,18 @@ setTimeout(() => {
     process.exit(1)
 }, lib.toNumber(process.env.BKJS_TIMEOUT) || 60000).unref();
 
-const mock = {
+const mock = exports.mock = {
     name: "mock",
 };
+if (!modules.mock) {
+    app.addModule(mock);
+}
 
 exports.start = function(options, callback)
 {
     options = Object.assign({}, options, { config: __dirname + "/bkjs.conf" });
 
     api.session.secret = lib.random();
-
-    if (!modules.mock) {
-        app.addModule(mock);
-    }
 
     app.start(options, async () => {
         lib.makePathSync(app.tmpDir);
@@ -159,7 +158,7 @@ exports.acheckAccess = async function(options)
     })
 }
 
-exports.testJob = function(options, callback)
+mock.testJob = function(options, callback)
 {
     var timer, interval, done;
 
@@ -230,7 +229,7 @@ exports.testJob = function(options, callback)
     }
 }
 
-exports.testEvent = function(event, callback)
+mock.testEvent = function(event, callback)
 {
     logger.info("testEvent:", "events", event);
     const data = event.data;

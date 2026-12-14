@@ -14,16 +14,13 @@
  *
  */
 
-const cluster = require("node:cluster");
 const { app, lib, events, logger, queue } = require("../");
-const { astart, astop, testEvent } = require("./utils");
+const { astart, astop, start } = require("./utils");
 
 const roles = process.env.BKJS_ROLES || "sqlite,events,db-events";
 
-events.testEvent = testEvent;
-
-if (cluster.isWorker) {
-    return app.start({ roles, config: __dirname + "/bkjs.conf" });
+if (lib.isWorkerOrThread) {
+    return start({ roles });
 }
 
 const { describe, it, before, after } = require('node:test');
@@ -49,6 +46,7 @@ describe("Events tests", async () => {
     await it("put events", async () => {
         var file = app.tmpDir + "/event1.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         await events.aputEvent("TEST", { file, data: "test" });
         await events.aputEvent("SUBJECT1", { file, data: "subject1" });
@@ -67,6 +65,7 @@ describe("Events tests", async () => {
     await it("group events", async () => {
         var file = app.tmpDir + "/event2.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         await events.aputEvent("SUBJECT1", { file, data: "subject1" });
         await events.aputEvent("SUBJECT2", { file, data: "subject2" });

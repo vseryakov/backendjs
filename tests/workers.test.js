@@ -1,15 +1,10 @@
 // Run: node --test tests/workers.test.js
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const cluster = require('node:cluster');
-const { isMainThread } = require('node:worker_threads');
 const lib = require('../lib/lib');
-const logger = require('../lib/logger');
-
-logger.setLevel('none');
 
 // Like jobs.test.js, workers run this entry point without registering tests.
-if (cluster.isWorker || !isMainThread) {
+if (lib.isWorkerOrThread) {
     process.on('pool:echo', msg => lib.notifyServer({ ...msg, __op: 'pool:reply' }));
     process.on('repl:init', msg => lib.notifyServer({ ...msg, __op: 'pool:repl' }));
     process.on('app:exit', () => {
@@ -24,7 +19,7 @@ if (cluster.isWorker || !isMainThread) {
         type: process.env.BKJS_WORKER_TYPE,
         env: process.env.POOL_TEST,
         argv: process.argv.slice(2),
-        thread: !isMainThread,
+        thread: !lib.isMainThread,
         pid: process.pid,
     });
     return;

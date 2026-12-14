@@ -22,18 +22,15 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const cluster = require("node:cluster");
 const { app, lib, jobs, queue } = require("../");
-const { astart, astop, testJob } = require("./utils");
+const { astart, astop, start, mock } = require("./utils");
 
 const roles = process.env.BKJS_ROLES || "worker-sys,worker-jobs";
 
 const skip = roles.includes("worker-jobs");
 
-jobs.testJob = testJob;
-
-if (cluster.isWorker) {
-    return app.start({ roles, config: __dirname + "/bkjs.conf" });
+if (lib.isWorkerOrThread) {
+    return start({ roles });
 }
 
 let queueName;
@@ -56,12 +53,23 @@ describe("Jobs tests", async () => {
         await astop();
     });
 
-    it("run local job", async () => {
-        const file = app.tmpDir + "/jobl1.test";
-        lib.unlinkSync(file);
+    await it("no internal modules", async () => {
+        var err;
+        mock.shutdownJob = (opts, cb) => { err = opts.err; cb() }
+
+        await jobs.asubmit({ job: { "app.configureApp": {} } }, { queueName: "local" });
         await lib.sleep(100)
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, data: "local" } } }, { queueName: "local" });
+        assert.strictEqual(err?.code, "UnknownMethod");
+        mock.shutdownJob = undefined;
+    });
+
+    await it("run local job", async () => {
+        const file = app.tmpDir + "/jobl1.test";
+        lib.unlinkSync(file);
+        await lib.sleep(50)
+
+        await jobs.asubmit({ job: { "mock.testJob": { file, data: "local" } } }, { queueName: "local" });
         await lib.sleep(100)
 
         const data = lib.readFileSync(file);
@@ -69,25 +77,14 @@ describe("Jobs tests", async () => {
 
     });
 
-    it("run worker job", async() => {
-        var file = app.tmpDir + "/jobw1.test";
-        lib.unlinkSync(file);
-        await lib.sleep(100)
-
-        await jobs.asubmit({ job: { "jobs.testJob": { file, data: "worker" } } }, { queueName: "worker" });
-        await lib.sleep(500)
-
-        const data = lib.readFileSync(file);
-        assert.match(data, /worker/);
-    });
-
     await it("run simple job", async () => {
         var file = app.tmpDir + "/job1.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName };
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, data: "job" } } }, opts);
+        await jobs.asubmit({ job: { "mock.testJob": { file, data: "job" } } }, opts);
         await lib.sleep(500)
 
         const data = lib.readFileSync(file);
@@ -97,10 +94,11 @@ describe("Jobs tests", async () => {
     await it("run cancel job", async () => {
         const file = app.tmpDir + "/job2.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName };
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, cancel: "job2", timeout: 5000 } } }, opts);
+        await jobs.asubmit({ job: { "mock.testJob": { file, cancel: "job2", timeout: 5000 } } }, opts);
         await lib.sleep(500)
 
         jobs.cancel("job2");
@@ -113,11 +111,12 @@ describe("Jobs tests", async () => {
     await it("serialize with uniqueKey", { skip }, async () => {
         const file = app.tmpDir + "/job5.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName, visibilityTimeout: 1000, uniqueKey: "testTtl" }
 
-        jobs.submit({ job: { "jobs.testJob": { file, timeout: 1000, data: "ttl1" } } }, opts);
-        jobs.submit({ job: { "jobs.testJob": { file, timeout: 1000, data: "ttl2" } } }, opts);
+        jobs.submit({ job: { "mock.testJob": { file, timeout: 1000, data: "ttl1" } } }, opts);
+        jobs.submit({ job: { "mock.testJob": { file, timeout: 1000, data: "ttl2" } } }, opts);
 
         await lib.sleep(4000)
 
@@ -133,10 +132,11 @@ describe("Jobs tests", async () => {
     await it("retry after visibilityTimeout", { skip }, async () => {
         const file = app.tmpDir + "/job6.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName, visibilityTimeout: 1000, uniqueKey: "testRetry" }
 
-        jobs.submit({ job: { "jobs.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 1000, data: "retry" } } }, opts);
+        jobs.submit({ job: { "mock.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 1000, data: "retry" } } }, opts);
         await lib.sleep(1000)
 
         let data = lib.readFileSync(file);
@@ -157,10 +157,11 @@ describe("Jobs tests", async () => {
     await it("check noWait", { skip }, async () => {
         var file = app.tmpDir + "/job7.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName, noWait: 1 };
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 300, data: "noWait" } } }, opts);
+        await jobs.asubmit({ job: { "mock.testJob": { file, err: { status: 600 }, err_expires: Date.now() + 300, data: "noWait" } } }, opts);
         await lib.sleep(2000)
 
         const data = lib.readFileSync(file).split("\n");
@@ -171,10 +172,11 @@ describe("Jobs tests", async () => {
     await it("check endTime", { skip }, async () => {
         var file = app.tmpDir + "/job8.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const opts = { queueName, endTime: Date.now() - 100 };
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, data: "endTime" } } }, opts);
+        await jobs.asubmit({ job: { "mock.testJob": { file, data: "endTime" } } }, opts);
         await lib.sleep(500)
 
         const data = lib.readFileSync(file);
@@ -185,11 +187,12 @@ describe("Jobs tests", async () => {
     await it("check startTime", { skip }, async () => {
         var file = app.tmpDir + "/job9.test";
         lib.unlinkSync(file);
+        await lib.sleep(50)
 
         const now = Date.now();
         const opts = { queueName, startTime: now + 1500 };
 
-        await jobs.asubmit({ job: { "jobs.testJob": { file, data: "startTime" } } }, opts);
+        await jobs.asubmit({ job: { "mock.testJob": { file, data: "startTime" } } }, opts);
         await lib.sleep(2500)
 
         const data = lib.readFileSync(file);

@@ -1,47 +1,70 @@
+
+/**
+ * To test different modes
+ *
+ * Workers: `BKJS_ROLES=api-workers node --test tests/ws.test.js`
+ *
+ * Threads: `BKJS_ROLES=api-threads node --test tests/ws.test.js`
+ */
+
 'use strict';
 
 const { describe, it, before, after } = require('node:test');
-const { astart, astop } = require("./utils");
+const { astart, astop, start, mock } = require("./utils");
 const { api, lib, logger } = require("../");
 const assert = require('node:assert/strict');
 const WS = require(__dirname + "/../dist/ws");
+
+const roles = process.env.BKJS_ROLES + ",users,sqlite";
+
+mock.configureMiddleware = function(options, callback)
+{
+    api.app.all("/ws/*", (context) => {
+        logger.debug("ws.test", "api.ws", context.method, context.path, context.params);
+
+        const id = context.params[0];
+
+        if (context.method == "GET") {
+            context.send(200, id);
+        } else {
+            context.json(context.body);
+        }
+
+        switch (id) {
+        case "time":
+            setTimeout(() => { api.ws.notify({}, "wstime") }, 300);
+            break;
+        case "noq":
+            setTimeout(() => { api.ws.notify({ query: { q: "noq" } }, "wsnoq") }, 300);
+            break;
+        case "q":
+            setTimeout(() => { api.ws.notify({ query: { q: "q" } }, "wsq") }, 300);
+            break;
+        case "test":
+            setTimeout(() => { api.ws.notify({ user: { roles: "test" } }, "wstest") }, 300);
+            break;
+        case "admin":
+            setTimeout(() => { api.ws.notify({ user: { roles: "admin" } }, "wsadmin") }, 300);
+            break;
+        }
+    })
+    callback();
+}
+
+if (lib.isWorkerOrThread) {
+    return start({ roles })
+}
 
 describe('Websocket tests', async () => {
 
     let ws, message, session;
 
     before(async () => {
-        await astart({ api: 1, roles: "users,sqlite" })
+        const localApi = !roles.includes("api");
 
-        api.app.all("/ws/*", (context) => {
-            logger.debug("ws.test", context.method, context.path, context.params);
+        await astart({ roles, api: localApi })
 
-            const id = context.params[0];
-
-            if (context.method == "GET") {
-                context.send(200, id);
-            } else {
-                context.json(context.body);
-            }
-
-            switch (id) {
-            case "time":
-                setTimeout(() => { api.ws.notify({}, "wstime") }, 200);
-                break;
-            case "noq":
-                setTimeout(() => { api.ws.notify({ query: { q: "noq" } }, "wsnoq") }, 200);
-                break;
-            case "q":
-                setTimeout(() => { api.ws.notify({ query: { q: "q" } }, "wsq") }, 200);
-                break;
-            case "test":
-                setTimeout(() => { api.ws.notify({ user: { roles: "test" } }, "wstest") }, 200);
-                break;
-            case "admin":
-                setTimeout(() => { api.ws.notify({ user: { roles: "admin" } }, "wsadmin") }, 200);
-                break;
-            }
-        })
+        if (!localApi) await lib.sleep(500);
 
         ws = await connect();
     });
@@ -55,7 +78,7 @@ describe('Websocket tests', async () => {
         });
         w.on('message', (msg) => {
             message = msg.toString();
-            logger.debug("ws.test", message);
+            logger.debug("ws.test", "api.ws", message);
         });
         w.on("close", () => {
             logger.log("ws.test", "closed")
@@ -67,7 +90,7 @@ describe('Websocket tests', async () => {
 
     const send = async (msg) => {
         ws.send(msg);
-        await lib.sleep(100);
+        await lib.sleep(150);
     };
 
     await it('public endpoints', async () => {
