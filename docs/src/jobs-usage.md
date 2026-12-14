@@ -1,6 +1,11 @@
 # Using the Job Queue
 
-The `jobs` module turns backendjs into a task queue system. You submit work as plain objects, and worker processes pick it up and run it. Jobs can execute in-process (local), in a forked worker on the same host, or in a worker on a remote host — all through the same API.
+The `jobs` module turns backendjs into a task queue system.
+You submit work as plain objects, and worker processes or threads pick it up and run it.
+
+Jobs can execute in-process (local), in a forked worker or thread on the same host,
+or in a worker on a remote host — all through the same API.
+
 
 Every job function looks the same regardless of backend:
 
@@ -95,6 +100,12 @@ Start the server (spawns 2 workers by default):
 node index.js -jobs-workers 2 -jobs-worker-queue emails
 ```
 
+or start 2 worker threads
+
+```shell
+node index.js -jobs-workers 2 -jobs-worker-threads 1 -jobs-worker-queue emails
+```
+
 Now `POST /emails` returns immediately. A worker on the same or a different host picks up the message.
 
 ### Calling from another module
@@ -121,7 +132,7 @@ Two queues exist by default:
 | Queue | Behavior |
 |-------|----------|
 | `local` | Runs in the **current** process — no worker fork. Fast for short tasks. |
-| `worker` | Runs in a **forked worker** process — survives restarts of the web server. |
+| `worker` | Runs in a **worker** process — survives restarts of the web server. |
 
 You can create as many named queues as you like by defining them in `bkjs.conf` or `-queue-*` params, then workers subscribe to them via `-jobs-worker-queue`.
 
@@ -279,12 +290,18 @@ jobs.submit(job, { queueName: "orders", stopOnError: true });
 jobs.submit(job, { queueName: "orders", logger: "warn" });
 ```
 
-**Task ignore**
+**Task ignore/allow**
 
-A regex in `-jobs-task-ignore` silently skips any task whose name matches. Useful in development to block a slow task:
+A regex in `-jobs-task-ignore` drops any task whose name matches with error. Useful to block tasks on demand or accidents:
 
 ```
 jobs-task-ignore = mymod.expensiveTask
+```
+
+A regex in `-jobs-task-allow` only allows task whose name matches.
+
+```
+jobs-task-allow = mymod.myTask
 ```
 
 ---
@@ -400,7 +417,7 @@ module.exports = {
 
     // Called after a job finishes (err or success)
     shutdownJob(options, callback) {
-        // options = { queue, message, error, elapsed }
+        // options = { queue, message, err, elapsed }
         console.log("Job finished in", options.elapsed, "ms");
         callback();
     },
@@ -429,6 +446,7 @@ process.on("jobs:dropped", ({ job, queueName }) => logger.info("job dropped:", j
 | Config | Default | Description |
 |--------|---------|-------------|
 | `jobs-workers` | `0` (auto = `cpuCount * workerCpuFactor`) | Number of processes to fork. `-1` disables workers. `0` = auto. |
+| `jobs-worker-threads` | false | if true workers are threads not processes |
 | `jobs-worker-queue` | `worker` | Queue name(s) workers subscribe to. List = subscribe to all. |
 | `jobs-worker-delay` | `50` | ms to delay worker subscription start — prevents race on simultaneous starts. |
 | `jobs-worker-settings` | — | Passed to `cluster.setupMaster()`. |
@@ -463,7 +481,7 @@ module.exports = {
 | Mode | Config / param | Where the job runs |
 |------|----------------|--------------------|
 | Local submit | `queueName: "local"` or default | Current process, no fork |
-| Worker | `queueName: "worker"` or a custom queue with workers | Forked child process on the same host |
+| Worker | `queueName: "worker"` or a custom queue with workers | Forked child process or thread on the same host |
 | Remote | `queueName` pointing to SQS/Redis/etc. | Any host connected to the same queue |
 
 The same API (`jobs.submit`) is used for all three — only the queue driver changes.

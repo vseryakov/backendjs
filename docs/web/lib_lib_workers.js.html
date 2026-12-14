@@ -62,7 +62,7 @@ const logger = require(__dirname + '/../logger');
 const cluster = require("node:cluster");
 const { Worker, isMainThread, parentPort, threadId } = require("node:worker_threads");
 
-let _id = 0;
+let _cb = 1;
 const _lru = new lib.LRUCache();
 
 /**
@@ -145,8 +145,8 @@ lib.notifyServer = function(msg, callback)
     }
 
     if (typeof callback === "function") {
-        msg.__id = _id++;
-        _lru.put(msg.__id, callback);
+        msg.__cb = _cb++;
+        _lru.put(msg.__cb, callback);
     }
 
     try {
@@ -166,7 +166,7 @@ lib.notifyServer = function(msg, callback)
   * @param {Worker} worker - a cluster or thread worker
   * @param {object|string} msg - if a string this is the op, i.e. it will be converted into { __op: msg }
   * @param {string} [msg.__op] - message operation
-  * @param {function} [callback]
+  * @param {function} [callback] - call with the result from a worker
   * @return {boolean} true if message sent or false on error
   * @example
   * lib.notifyWorker(worker, "worker:restart")
@@ -175,7 +175,7 @@ lib.notifyServer = function(msg, callback)
   * @memberof module:worker
   * @method notifyWorker
   */
-lib.notifyWorker = function(worker, msg)
+lib.notifyWorker = function(worker, msg, callback)
 {
     if (!(worker instanceof cluster.Worker || worker instanceof Worker)) {
         logger.error("notifyWorker:", "invalid worker", worker, msg);
@@ -183,6 +183,11 @@ lib.notifyWorker = function(worker, msg)
     }
 
     if (typeof msg === "string") msg = { __op: msg };
+
+    if (typeof callback === "function") {
+        msg.__cb = _cb++;
+        _lru.put(msg.__cb, callback);
+    }
 
     logger.dev("notifyWorker:", "ipc", worker.worker_type, worker.id, worker.process?.pid, msg);
 
@@ -403,6 +408,13 @@ lib.WorkerPool = class WorkerPool {
 
         this.logger("debug", "onMessage:", worker.id, worker.process?.pid, msg);
 
+        if (msg.__cb) {
+            const cb = _lru.pop(msg.__cb);
+            if (cb) {
+                cb[0](msg);
+            }
+        }
+
         switch (msg.__op) {
         case "worker:ping":
             worker.ping_time = Date.now();
@@ -432,10 +444,11 @@ lib.WorkerPool = class WorkerPool {
      * Send a message to a worker
      * @param {Worker} worker
      * @param {object} msg
+     * @param {function} [callback] - call with result from worker
      */
-    send(worker, msg) {
-        return lib.notifyWorker(worker, msg);
-   }
+    send(worker, msg, callback) {
+        return lib.notifyWorker(worker, msg, callback);
+    }
 
     /**
      * Broadcast a message to all threads
@@ -523,9 +536,11 @@ function onMessage(msg)
 
     logger.debug("onMessage:", "ipc", lib.workerId, msg);
 
-    const cb = _lru.pop(msg.__id);
-    if (cb) {
-        cb[0](msg);
+    if (msg.__cb) {
+        const cb = _lru.pop(msg.__cb);
+        if (cb) {
+            cb[0](msg);
+        }
     }
 
     switch (msg.__op) {
