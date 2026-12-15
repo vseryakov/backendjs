@@ -36,6 +36,8 @@ module.exports = {
             title: "Backendjs Documentation",
             description: "A Node.js library to create Web backends with minimal dependencies.",
         },
-        tutorialsOrder: ["start", "reference", "api-usage", "lib-usage", "db-usage", "aws-usage", "queue-usage", "jobs-usage", "users-usage", "sso-usage", "bkjs"]
+        tutorialsOrder: ["start", "reference", "api-usage", "lib-usage",
+            "db-usage", "aws-usage", "queue-client", "queue-usage",
+            "jobs-usage", "users-usage", "sso-usage", "bkjs"]
     }
 };

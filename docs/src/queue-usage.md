@@ -7,7 +7,8 @@ driver (what actually stores and delivers messages) is chosen by a URL.
 The higher level `jobs` and `events` modules sit on top of `queue` — `jobs`
 submits work to be processed, `events` routes messages to subscribers. This doc
 covers the `queue` module itself. See {@link module:jobs} for the job API and
-{@link module:events} for event routing.
+{@link module:events} for event routing. For the base client implementation see
+[queue-client.md](queue-client.md).
 
 Two use cases share the same API:
 
