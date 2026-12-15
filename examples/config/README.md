@@ -36,7 +36,7 @@ Also it shows how to use SSO middleware to login with Google/Github
   npm run start
   ```
 
-4. Visit [http://localhost:8000](http://localhost:8000)
+4. Visit [http://localhost:8000](http://localhost:8999)
 
 5. Login as user "admin" with password you provided above
 

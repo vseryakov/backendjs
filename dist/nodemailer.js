@@ -468,6 +468,54 @@ var require_cookies = __commonJS({
     var node_net_1 = __importDefault2(require("node:net"));
     var urllib = __importStar2(require_url());
     var SESSION_TIMEOUT = 1800;
+    var DATE_DELIMITERS = /[\x09\x20-\x2F\x3B-\x40\x5B-\x60\x7B-\x7E]+/;
+    var TIME_TOKEN = /^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\D|$)/;
+    var DAY_OF_MONTH_TOKEN = /^(\d{1,2})(?:\D|$)/;
+    var MONTH_TOKEN = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+    var YEAR_TOKEN = /^(\d{2,4})(?:\D|$)/;
+    var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    function parseCookieDate(value) {
+      let time = null;
+      let dayOfMonth = null;
+      let month = null;
+      let year = null;
+      for (const token of value.split(DATE_DELIMITERS)) {
+        if (!token) {
+          continue;
+        }
+        let match;
+        if (!time && (match = TIME_TOKEN.exec(token))) {
+          time = [Number(match[1]), Number(match[2]), Number(match[3])];
+        } else if (dayOfMonth === null && (match = DAY_OF_MONTH_TOKEN.exec(token))) {
+          dayOfMonth = Number(match[1]);
+        } else if (month === null && (match = MONTH_TOKEN.exec(token))) {
+          month = MONTHS.indexOf(match[1].toLowerCase());
+        } else if (year === null && (match = YEAR_TOKEN.exec(token))) {
+          year = Number(match[1]);
+        }
+      }
+      if (month === null) {
+        const fallback = new Date(value);
+        return isNaN(fallback.getTime()) ? null : fallback;
+      }
+      if (!time || dayOfMonth === null || year === null) {
+        return null;
+      }
+      if (year >= 70 && year <= 99) {
+        year += 1900;
+      } else if (year >= 0 && year <= 69) {
+        year += 2e3;
+      }
+      const [hours, minutes, seconds] = time;
+      if (dayOfMonth < 1 || dayOfMonth > 31 || year < 1601 || hours > 23 || minutes > 59 || seconds > 59) {
+        return null;
+      }
+      const date = new Date(Date.UTC(year, month, dayOfMonth, hours, minutes, seconds));
+      if (date.getUTCDate() !== dayOfMonth) {
+        return null;
+      }
+      return date;
+    }
     var Cookies = class {
       constructor(options) {
         this.options = options || {};
@@ -504,7 +552,7 @@ var require_cookies = __commonJS({
         if (!cookie.expires) {
           cookie.expires = new Date(Date.now() + (Number(this.options.sessionTimeout || SESSION_TIMEOUT) || SESSION_TIMEOUT) * 1e3);
         }
-        if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.compare(stored, cookie)))) {
+        if (urlparts.protocol !== "https:" && (cookie.secure || this.cookies.some((stored) => stored.secure && this.shadows(cookie, stored)))) {
           return false;
         }
         return this.add(cookie);
@@ -566,8 +614,8 @@ var require_cookies = __commonJS({
           }
           switch (name.toLowerCase()) {
             case "expires": {
-              const expires = new Date(value);
-              if (expires.toString() !== "Invalid Date" && !hasMaxAge) {
+              const expires = parseCookieDate(value);
+              if (expires && !hasMaxAge) {
                 cookie.expires = expires;
               }
               break;
@@ -660,6 +708,32 @@ var require_cookies = __commonJS({
         return a.name === b.name && a.path === b.path && a.domain === b.domain;
       }
       /**
+       * Checks if a cookie a non-secure url sets would stand in for a stored one, which is what
+       * RFC 6265bis section 5.7 refuses when the stored cookie is Secure: the same name, either
+       * domain domain-matching the other, and the new path path-matching the stored one. Comparing
+       * as the same cookie was not enough. A cookie set with a Domain attribute is stored with a
+       * leading dot and a host-only one without, so adding or dropping the attribute, or naming a
+       * subdomain or a deeper path, left a second cookie of that name next to the Secure one, and
+       * both went out on the next https request
+       *
+       * @param cookie Cookie being set
+       * @param stored Cookie in the jar
+       * @returns True, if the new cookie would shadow the stored one
+       */
+      shadows(cookie, stored) {
+        if (cookie.name !== stored.name) {
+          return false;
+        }
+        const a = (cookie.domain || "").replace(/^\./, "");
+        const b = (stored.domain || "").replace(/^\./, "");
+        if (a !== b && !a.endsWith("." + b) && !b.endsWith("." + a)) {
+          return false;
+        }
+        const path = cookie.path || "/";
+        const storedPath = stored.path || "/";
+        return path === storedPath || path.startsWith(storedPath) && (storedPath.endsWith("/") || path.charAt(storedPath.length) === "/");
+      }
+      /**
        * Checks if a cookie is expired
        *
        * @param cookie Cookie object to check against
@@ -699,7 +773,7 @@ var require_package_info = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.homepage = exports2.version = exports2.name = void 0;
     exports2.name = "nodemailer";
-    exports2.version = "10.6.5";
+    exports2.version = "10.6.7";
     exports2.homepage = "https://nodemailer.com/";
   }
 });
@@ -5031,7 +5105,7 @@ var require_addressparser = __commonJS({
         end++;
       }
       const joined = start === at && end === at + 1 ? value : value.slice(0, start) + "@" + value.slice(end);
-      return _joinDomainDotSpacing(joined, start);
+      return _joinLocalDotSpacing(_joinDomainDotSpacing(joined, start), start);
     }
     var ASCII_ATEXT = new Uint8Array(128);
     for (let code = 33; code < 127; code++) {
@@ -5039,6 +5113,15 @@ var require_addressparser = __commonJS({
     }
     function _isAtextCode(code) {
       return code < 128 ? ASCII_ATEXT[code] === 1 : !_isSpaceCode(code);
+    }
+    function _dropFoldingSpace(value, from, to) {
+      let result = "";
+      for (let k = from; k < to; k++) {
+        if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
+          result += value.charAt(k);
+        }
+      }
+      return result;
     }
     function _joinDomainDotSpacing(value, at) {
       const len = value.length;
@@ -5072,13 +5155,40 @@ var require_addressparser = __commonJS({
       if (!spaced) {
         return value;
       }
-      let domain = "";
-      for (let k = at + 1; k < pos; k++) {
-        if (!_isFoldingSpaceCode(value.charCodeAt(k))) {
-          domain += value.charAt(k);
+      return value.slice(0, at + 1) + _dropFoldingSpace(value, at + 1, pos) + value.slice(pos);
+    }
+    function _joinLocalDotSpacing(value, at) {
+      let pos = at;
+      let spaced = false;
+      for (; ; ) {
+        const labelEnd = pos;
+        while (pos > 0 && _isAtextCode(value.charCodeAt(pos - 1))) {
+          pos--;
         }
+        if (pos === labelEnd) {
+          break;
+        }
+        let prev = pos;
+        while (prev > 0 && _isFoldingSpaceCode(value.charCodeAt(prev - 1))) {
+          prev--;
+        }
+        if (prev === 0 || value.charCodeAt(prev - 1) !== 46) {
+          break;
+        }
+        prev--;
+        while (prev > 0 && _isFoldingSpaceCode(value.charCodeAt(prev - 1))) {
+          prev--;
+        }
+        if (prev === 0 || !_isAtextCode(value.charCodeAt(prev - 1))) {
+          break;
+        }
+        spaced = spaced || prev !== pos - 1;
+        pos = prev;
       }
-      return value.slice(0, at + 1) + domain + value.slice(pos);
+      if (!spaced) {
+        return value;
+      }
+      return value.slice(0, pos) + _dropFoldingSpace(value, pos, at) + value.slice(at);
     }
     function _collapseAtSpacing(value) {
       const quoted = LEADING_QUOTED_STRING.exec(value);
@@ -5148,20 +5258,20 @@ var require_addressparser = __commonJS({
     function _recoverAddrSpec(data) {
       data.address = _collapseAtSpacing(data.address);
       if (!HAS_WHITESPACE.test(data.address)) {
-        return;
+        return false;
       }
       let address;
       let rest;
       const quoted = data.address.match(QUOTED_LOCAL_ADDR);
       if (quoted) {
         if (!quoted[2]) {
-          return;
+          return false;
         }
         address = quoted[1];
         rest = [quoted[2]];
       } else {
         if (data.address.indexOf('"') >= 0) {
-          return;
+          return false;
         }
         const parts = data.address.split(/\s+/);
         let addrIndex = parts.findIndex(_isAddrSpec);
@@ -5169,16 +5279,22 @@ var require_addressparser = __commonJS({
           addrIndex = parts.findIndex((part) => LOOSE_ADDR_SPEC.test(part));
         }
         if (addrIndex < 0) {
-          return;
+          return false;
         }
         address = parts.splice(addrIndex, 1)[0];
         rest = parts;
       }
       data.address = address;
       data.text = [data.text].concat(rest).filter((part) => part).join(" ");
+      return rest.some((part) => part !== address && part.indexOf("@") >= 0);
     }
     function _stripAddressComments(address) {
       const comments = [];
+      let atSeen = false;
+      let openedGlued = false;
+      let closedGlued = false;
+      let gluedSplit = false;
+      let ambiguous = false;
       let result = "";
       let comment = "";
       let depth = 0;
@@ -5200,10 +5316,17 @@ var require_addressparser = __commonJS({
             comments.push(comment.trim());
             comment = "";
             pendingSpace = lastChar !== "@";
+            closedGlued = openedGlued;
           } else {
             comment += chr;
           }
           continue;
+        }
+        if (closedGlued && chr !== "(") {
+          closedGlued = false;
+          if (!closer && !atSeen && _isAtextCode(address.charCodeAt(i))) {
+            gluedSplit = true;
+          }
         }
         if (pendingSpace && chr !== "(") {
           pendingSpace = false;
@@ -5230,7 +5353,11 @@ var require_addressparser = __commonJS({
           closer = "]";
         } else if (chr === "(") {
           depth = 1;
+          openedGlued = pendingSpace ? closedGlued : !atSeen && lastChar !== "" && _isAtextCode(lastChar.charCodeAt(0));
           continue;
+        } else if (chr === "@") {
+          atSeen = true;
+          ambiguous = ambiguous || gluedSplit;
         } else if (chr === "<") {
           result = "";
           lastChar = "";
@@ -5238,6 +5365,9 @@ var require_addressparser = __commonJS({
           firstChar = "";
           quoteSeen = false;
           routeEnd = -1;
+          atSeen = false;
+          gluedSplit = false;
+          ambiguous = false;
           continue;
         }
         result += chr;
@@ -5252,7 +5382,7 @@ var require_addressparser = __commonJS({
       if (depth) {
         comments.push(comment.trim());
       }
-      return { address: result.trim(), comments: comments.filter((text) => text) };
+      return { address: result.trim(), comments: comments.filter((text) => text), ambiguous };
     }
     function _collectAddressParts(tokens, from, to) {
       let state = "text";
@@ -5261,9 +5391,13 @@ var require_addressparser = __commonJS({
         comment: [],
         text: [],
         textWasQuoted: [],
-        quotedLocalAt: []
+        textEndsDot: [],
+        quotedLocalAt: [],
+        ambiguous: false,
+        atAfterAddress: false
       };
       let insideQuotes = false;
+      let commentGlued = false;
       let lastTextPureQuoted = false;
       let lastTextHasAt = false;
       let lastTextOpen = false;
@@ -5282,6 +5416,9 @@ var require_addressparser = __commonJS({
               lastTextOpen = false;
               break;
             case "(":
+              if (!(prevOperator === ")" && prevNoBreak)) {
+                commentGlued = state === "text" && lastTextOpen && _isAtextCode(lastChars.text.charCodeAt(0)) && _isAtextCode(tokens.str.charCodeAt(tokens.contentStart(i) - 1));
+              }
               state = "comment";
               insideQuotes = false;
               gapsFolding = gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
@@ -5304,9 +5441,15 @@ var require_addressparser = __commonJS({
         } else {
           const opensAfterEmptyQuotedString = prevOperator === '"' && prevNoBreak && i > from + 1 && tokens.operatorAt(i - 2) === '"';
           const parts = data[state];
-          const secondAt = lastTextHasAt && prevOperator === ")" && value.indexOf("@") >= 0;
+          const valueAt = value.indexOf("@");
+          const secondAt = lastTextHasAt && prevOperator === ")" && valueAt >= 0;
           const joinsDomain = !secondAt && lastTextOpen && lastTextHasAt && prevOperator === ")" && (lastChars.text === "." || value.charAt(0) === ".") && gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
-          const joins = joinsDomain || !secondAt && prevNoBreak && parts.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
+          const localDot = lastChars.text === "." || value.charAt(0) === ".";
+          const joinsLocal = state === "text" && !insideQuotes && lastTextOpen && !lastTextHasAt && prevOperator === ")" && localDot && valueAt >= 0 && gapsFolding && _isFoldingGap(tokens.str, gapFrom, tokens.contentStart(i));
+          if (state === "text" && !insideQuotes && commentGlued && lastTextOpen && !lastTextHasAt && prevOperator === ")" && prevNoBreak && !localDot && valueAt > 0 && _isAtextCode(value.charCodeAt(0))) {
+            data.ambiguous = true;
+          }
+          const joins = joinsDomain || joinsLocal || !secondAt && prevNoBreak && parts.length > 0 && (prevOperator !== ")" || lastChars[state] === "@" || value.charAt(0) === "@");
           if (joins) {
             const last = data[state].length - 1;
             if (state === "text" && !insideQuotes) {
@@ -5317,25 +5460,35 @@ var require_addressparser = __commonJS({
             }
             data[state][last] += value;
             lastChars[state] = value.charAt(value.length - 1);
-            if (state === "text" && insideQuotes) {
-              data.textWasQuoted[last] = true;
+            if (state === "text") {
+              if (insideQuotes) {
+                data.textWasQuoted[last] = true;
+              }
+              data.textEndsDot[last] = !insideQuotes && lastChars.text === ".";
             }
           } else {
             data[state].push(value);
             lastChars[state] = value.charAt(value.length - 1);
             if (state === "text") {
               data.textWasQuoted.push(insideQuotes || opensAfterEmptyQuotedString);
+              data.textEndsDot.push(!insideQuotes && lastChars.text === ".");
               data.quotedLocalAt.push(opensAfterEmptyQuotedString && value.charAt(0) === "@" ? 0 : -1);
               lastTextPureQuoted = insideQuotes;
             }
           }
           if (state === "text") {
-            lastTextHasAt = joins && lastTextHasAt || !insideQuotes && value.indexOf("@") >= 0;
+            if (data.address.length && valueAt >= 0) {
+              data.atAfterAddress = true;
+            }
+            lastTextHasAt = joins && lastTextHasAt || !insideQuotes && valueAt >= 0;
             lastTextOpen = true;
             gapFrom = tokens.contentEnd(i);
             gapsFolding = true;
           }
         }
+      }
+      if (state === "comment" && data.comment.length && data.comment[data.comment.length - 1].indexOf("@") >= 0) {
+        data.atAfterAddress = true;
       }
       let textFromComment = false;
       if (!data.text.length && data.comment.length) {
@@ -5348,14 +5501,19 @@ var require_addressparser = __commonJS({
     function _groupName(tokens, from, to) {
       return _collectAddressParts(tokens, from, to).data.text.join(" ");
     }
+    function _entryText(tokens, from, to) {
+      return tokens.str.slice(tokens.contentStart(from), tokens.contentEnd(to - 1)).replace(/\s+/g, " ");
+    }
     function _handleAddress(tokens, from, to) {
       const collected = _collectAddressParts(tokens, from, to);
       const data = collected.data;
       let textFromComment = collected.textFromComment;
       const addressComments = [];
       const addressParts = [];
+      let noMailbox = data.ambiguous || data.atAfterAddress;
       for (const part of data.address) {
         const stripped = _stripAddressComments(part);
+        noMailbox = noMailbox || stripped.ambiguous;
         for (const comment of stripped.comments) {
           addressComments.push(comment);
         }
@@ -5364,15 +5522,20 @@ var require_addressparser = __commonJS({
         }
       }
       data.address = addressParts;
-      if (!data.address.length && data.text.length && !textFromComment) {
+      const fromText = !data.address.length && data.text.length > 0 && !textFromComment;
+      let addressRun = -1;
+      if (fromText) {
         const candidates = data.text.map((part) => _collapseAtSpacing(part));
         for (let i = 0; i < data.text.length; i++) {
           const local = data.quotedLocalAt[i];
           const quotedLocal = data.textWasQuoted[i] && local >= 0 && QUOTED_LOCAL_DOMAIN.test(data.text[i].slice(local)) ? _quoteLocalPart(data.text[i]) : "";
           if (quotedLocal || !data.textWasQuoted[i] && _isAddrSpec(candidates[i])) {
+            noMailbox = noMailbox || i > 0 && data.textEndsDot[i - 1];
+            addressRun = i;
             data.address = [quotedLocal || candidates[i]];
             data.text.splice(i, 1);
             data.textWasQuoted.splice(i, 1);
+            data.textEndsDot.splice(i, 1);
             data.quotedLocalAt.splice(i, 1);
             break;
           }
@@ -5389,8 +5552,10 @@ var require_addressparser = __commonJS({
                 const match = LOOSE_TEXT_ADDR.exec(part);
                 if (match) {
                   data.address = [match[0].trim()];
+                  addressRun = i;
                   extracted = true;
                   remainder = part.slice(0, at) + " " + part.slice(at + match[0].length);
+                  noMailbox = noMailbox || part.slice(0, at).trimEnd().endsWith(".");
                 }
               }
               data.text[i] = remainder.trim();
@@ -5400,6 +5565,10 @@ var require_addressparser = __commonJS({
             }
           }
         }
+      }
+      if (data.address.length && fromText) {
+        const found = data.address[0];
+        noMailbox = noMailbox || found.charAt(0) === "." || data.text.some((part, k) => (k >= addressRun || !data.textWasQuoted[k]) && part !== found && part.indexOf("@") >= 0);
       }
       if (!data.text.length && data.comment.length) {
         data.text = data.comment;
@@ -5415,10 +5584,13 @@ var require_addressparser = __commonJS({
         data.address = _quoteLocalPart(_joinAtSpacing(data.text, _domainAt(data.text)));
         data.text = "";
       }
-      _recoverAddrSpec(data);
+      noMailbox = _recoverAddrSpec(data) || noMailbox;
       if (!data.text && addressComments.length) {
         data.text = addressComments.join(" ");
         textFromComment = true;
+      }
+      if (noMailbox) {
+        return { address: "", name: _entryText(tokens, from, to) };
       }
       const address = {
         address: data.address || (textFromComment ? "" : data.text) || "",
@@ -9215,15 +9387,15 @@ var require_mailer = __commonJS({
               });
             }
             removeAbortListener();
-            this.transporter.send(mail, (...args) => {
-              if (args[0]) {
+            this.transporter.send(mail, (err3, info) => {
+              if (err3) {
                 this.logger.error({
-                  err: args[0],
+                  err: err3,
                   tnx: "transport",
                   action: "send"
-                }, "Send Error: %s", args[0].message);
+                }, "Send Error: %s", err3.message);
               }
-              finish(...args);
+              finish(err3 || null, info);
             });
           });
         });
