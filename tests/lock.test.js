@@ -7,6 +7,8 @@
  *
  * BKJS_ROLES=worker node --test tests/lock.test.js
  *
+ * BKJS_ROLES=sqlite,dbcache node --test tests/lock.test.js
+ *
  */
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
