@@ -383,18 +383,20 @@ The error messages come from configured `middleware-users-err-deny` / `middlewar
 Define ACLs as groups of regexes named and assigned to roles:
 
 ```
-# A named ACL is a list of path regexes
-api-acl-add-admin  = ^/admin
-api-acl-add-api    = ^/api
-api-acl-add-public = ^/profile
-api-acl-add-public = ^/app
+# A named ACL is a list of path regexes with optional methods
+api-acl-add-*-admin  = ^/admin
+api-acl-add-*-api    = ^/api
+api-acl-add-get,post-public = ^/profile
+api-acl-add-get-public = ^/app
 
 # Assign ACLs to a role. A leading "-" means deny that ACL for the role.
 api-acl-allow-admin  = admin, -public
 api-acl-allow-user   = user, public, -admin
 ```
 
-ACL matching (`api.acl.isMatched`) returns the first matched ACL name, or the negative match when an entry starts with `-`. `isAllowed` / `isDenied` iterate the roles on `context.user.roles`.
+ACL matching (`api.acl.isMatched`) returns the first matched ACL name, or
+the negative match when an entry starts with `-`. `isAllowed` / `isDenied`
+iterate the roles on `context.user.roles`.
 
 ### Global / programmatic mounting modes
 
@@ -462,18 +464,18 @@ middleware-users-profile-path   = /profile
 middleware-users-login-redirect = /login.html
 
 # Public endpoints
-api-acl-add-* = ^/(app|profile|logout)
+api-acl-add-*-* = ^/(app|profile|logout)
 
 # Role-gated endpoints
-api-acl-add-admin = ^/admin
+api-acl-add-*-admin = ^/admin
 api-acl-allow-admin = admin
 
-api-acl-add-staff = ^/staff
+api-acl-add-*-staff = ^/staff
 api-acl-allow-staff = staff
 
 # Token-guarded API area: only the "api" role may use bearer tokens
 middleware-users-enable-token = /api/*
-api-acl-add-api = ^/api
+api-acl-add-*-api = ^/api
 api-acl-allow-api = api
 ```
 

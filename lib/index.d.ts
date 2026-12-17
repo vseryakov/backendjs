@@ -33,6 +33,9 @@ export interface ConfigOptions {
     existing?: boolean;
     nreplace?: Record<string, string>;
     vreplace?: Record<string, string>;
+    upper?: boolean;
+    lower?: boolean;
+    trim?: boolean;
 }
 
 export interface DbRequestOptions {
