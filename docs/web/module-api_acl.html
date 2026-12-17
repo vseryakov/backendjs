@@ -90,10 +90,12 @@
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>ACL for access authorization.</p>
-<p>Each ACL is a list of RegExps with a name.</p>
+<p>Each ACL is a list of RegExps with a name,
+methods can be any valid HTTP verb method, in any case, separated by comma,
+use * for all methods</p>
 <p>ACLs are grouped by a role, at least one must match in order to succeed.</p>
 <h3 id="to-define-an-acl-named-test-with-endpoints-and-allow-it-for-user-but-not-intern-roles%3A">To define an ACL named <strong>test</strong> with endpoints and allow it for user but not intern roles:</h3>
-<pre class="prettyprint source"><code>api-acl-add-test = /url1|/url2...
+<pre class="prettyprint source"><code>api-acl-add-get,post-test = /url1|/url2...
 
 api-acl-allow-user = test
 api-acl-deny-intern = test
@@ -106,7 +108,7 @@ api-acl-deny-intern = test
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line50">line 50</a>
+        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -174,20 +176,20 @@ api-acl-deny-intern = test
         <p class="code-caption">all authenticated users regardless of roles can use `*` as the ACL name,
 used in <code>module:middleware/users.authorize</code></p>
     
-    <pre class="prettyprint"><code>api-acl-add-* = ^/
-api-acl-add-* = ^/auth</code></pre>
+    <pre class="prettyprint"><code>api-acl-add-*-* = ^/
+api-acl-add-get-* = ^/auth</code></pre>
 
         <p class="code-caption">only admins can access /admin endpoint</p>
     
     <pre class="prettyprint"><code>api-acl-allow-admin = admins
-api-acl-add-admins = ^/admin</code></pre>
+api-acl-add-get,post,put,delete-admins = ^/admin</code></pre>
 
         <p class="code-caption">users can access /users but not /users/billing</p>
     
     <pre class="prettyprint"><code>api-acl-allow-user = auth, users, -users_deny
-api-acl-add-users = ^/user
+api-acl-add-*-users = ^/user
 
-api-acl-add-users_deny = ^/user/billing</code></pre>
+api-acl-add-*-users_deny = ^/user/billing</code></pre>
 
 
 
@@ -225,7 +227,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 
     
 
-    <h4 class="name" id=".isAllowed"><span class="type-signature type-signature-static">(static) </span>isAllowed<span class="signature">(path, roles)</span><span class="type-signature"> &rarr; {undefined|string}</span></h4>
+    <h4 class="name" id=".isAllowed"><span class="type-signature type-signature-static">(static) </span>isAllowed<span class="signature">(method, path, roles)</span><span class="type-signature"> &rarr; {undefined|string}</span></h4>
 
     
 
@@ -243,7 +245,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line98">line 98</a>
+        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line117">line 117</a>
     </li></ul></dd>
     
 
@@ -309,6 +311,26 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
     </thead>
 
     <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>method</code></td>
+            
+
+            <td class="type">
+            
+                string
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"></td>
+        </tr>
+
     
 
         <tr>
@@ -401,7 +423,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>api.acl.isAllowed(context.path, ["admin", "billing"])</code></pre>
+    <pre class="prettyprint"><code>api.acl.isAllowed(context.method, context.path, ["admin", "billing"])</code></pre>
 
 
 
@@ -412,7 +434,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 
     
 
-    <h4 class="name" id=".isDenied"><span class="type-signature type-signature-static">(static) </span>isDenied<span class="signature">(path, roles)</span><span class="type-signature"> &rarr; {undefinded|string}</span></h4>
+    <h4 class="name" id=".isDenied"><span class="type-signature type-signature-static">(static) </span>isDenied<span class="signature">(method, path, roles)</span><span class="type-signature"> &rarr; {undefinded|string}</span></h4>
 
     
 
@@ -430,7 +452,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line119">line 119</a>
+        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line139">line 139</a>
     </li></ul></dd>
     
 
@@ -496,6 +518,26 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
     </thead>
 
     <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>method</code></td>
+            
+
+            <td class="type">
+            
+                string
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"></td>
+        </tr>
+
     
 
         <tr>
@@ -588,7 +630,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>api.acl.isDenied(context.path, ["admin", "billing"])</code></pre>
+    <pre class="prettyprint"><code>api.acl.isDenied(context.method, context.path, ["admin", "billing"])</code></pre>
 
 
 
@@ -599,7 +641,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 
     
 
-    <h4 class="name" id=".isMatched"><span class="type-signature type-signature-static">(static) </span>isMatched<span class="signature">(path, acls)</span><span class="type-signature"> &rarr; {undefined|null|string}</span></h4>
+    <h4 class="name" id=".isMatched"><span class="type-signature type-signature-static">(static) </span>isMatched<span class="signature">(method, path, acls)</span><span class="type-signature"> &rarr; {undefined|null|string}</span></h4>
 
     
 
@@ -609,7 +651,7 @@ api-acl-add-users_deny = ^/user/billing</code></pre>
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>Check the path agains given list of ACL names, if a name starts with <code>-</code> it means negative match,
+    <dd class="tag-description"><ul class="dummy"><li><p>Check the path against given list of ACL names, if a name starts with <code>-</code> it means negative match,
 the check fails immediately and returns null</p></li></ul></dd>
     
 
@@ -618,7 +660,7 @@ the check fails immediately and returns null</p></li></ul></dd>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line71">line 71</a>
+        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line87">line 87</a>
     </li></ul></dd>
     
 
@@ -684,6 +726,26 @@ the check fails immediately and returns null</p></li></ul></dd>
     </thead>
 
     <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>method</code></td>
+            
+
+            <td class="type">
+            
+                string
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"></td>
+        </tr>
+
     
 
         <tr>
@@ -776,9 +838,9 @@ the check fails immediately and returns null</p></li></ul></dd>
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>api.acl.isMatched(context.path, "*");
-api.acl.isMatched(context.path, ["user", "-intern"]);
-api.acl.isMatched(context.path, "admin");</code></pre>
+    <pre class="prettyprint"><code>api.acl.isMatched(context.method, context.path, "*");
+api.acl.isMatched(context.method, context.path, ["user", "-intern"]);
+api.acl.isMatched(context.method, context.path, "admin");</code></pre>
 
 
 
@@ -807,7 +869,7 @@ api.acl.isMatched(context.path, "admin");</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line60">line 60</a>
+        <a href="lib_api_acl.js.html">lib/api/acl.js</a>, <a href="lib_api_acl.js.html#line74">line 74</a>
     </li></ul></dd>
     
 

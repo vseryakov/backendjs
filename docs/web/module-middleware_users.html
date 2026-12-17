@@ -100,7 +100,7 @@ stores current user in the <em>context.user</em> property.</p>
 if access denied redirect to the login page.</p>
 <ul>
 <li>Only users with <code>admin</code> role can access /admin/* endpoints but only role <code>billing</code> can access <code>/admin/billing</code>.</li>
-<li>All authenticated users can access /app</li>
+<li>All authenticated users can access /app with GET method only.</li>
 </ul>
 <pre class="prettyprint source"><code>api-users-table = bk_user
 
@@ -114,10 +114,10 @@ middleware-users-profile-path = /profile
 
 middleware-users-login-redirect = /login.html
 
-api-acl-add-* = ^/app
+api-acl-add-get-* = ^/app
 
-api-acl-add-admins = ^/admin/
-api-acl-add-billing = ^/admin/billing
+api-acl-add-*-admins = ^/admin/
+api-acl-add-*-billing = ^/admin/billing
 
 api-acl-allow-admin = admins, -billing
 api-acl-allow-billing = billing, admins
@@ -130,7 +130,7 @@ Authorization header, see <a href="module-api_users.html"><code>module:api/users
 </ul>
 <pre class="prettyprint source"><code>middleware-users-enable-token = /api/*
 
-api-acl-add-api = ^/api/
+api-acl-add-*-api = ^/api/
 api-acl-allow-api = api
 </code></pre>
 <h2 id="routing-programmatically">Routing programmatically</h2>

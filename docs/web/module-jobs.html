@@ -93,7 +93,7 @@
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><h1 id="job-queue-processor">Job queue processor</h1>
 <p>When launched with <strong>jobs-workers</strong> parameter equal or greater than 0, the server spawns a number
-of workers processes or threads which subscribe to configured job queues and listen for messages.</p>
+of workers processes(default) or threads which subscribe to configured job queues and listen for messages.</p>
 <p>Multiple job queues can be defined and processed at the same time.</p>
 <p>By default <strong>local</strong> and <strong>worker</strong> queues are always created and ready to be used, jobs sent to local always run inside the local process
 but jobs sent to worker queue will be run in a worker process/thread.</p>

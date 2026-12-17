@@ -470,17 +470,19 @@ api.app.post(&quot;/login&quot;, body, users.login);
 </table>
 <p>The error messages come from configured <code>middleware-users-err-deny</code> / <code>middleware-users-err-nomatch</code> (via the <code>err-(.+)</code> config pattern).</p>
 <p>Define ACLs as groups of regexes named and assigned to roles:</p>
-<pre class="prettyprint source"><code># A named ACL is a list of path regexes
-api-acl-add-admin  = ^/admin
-api-acl-add-api    = ^/api
-api-acl-add-public = ^/profile
-api-acl-add-public = ^/app
+<pre class="prettyprint source"><code># A named ACL is a list of path regexes with optional methods
+api-acl-add-*-admin  = ^/admin
+api-acl-add-*-api    = ^/api
+api-acl-add-get,post-public = ^/profile
+api-acl-add-get-public = ^/app
 
 # Assign ACLs to a role. A leading &quot;-&quot; means deny that ACL for the role.
 api-acl-allow-admin  = admin, -public
 api-acl-allow-user   = user, public, -admin
 </code></pre>
-<p>ACL matching (<code>api.acl.isMatched</code>) returns the first matched ACL name, or the negative match when an entry starts with <code>-</code>. <code>isAllowed</code> / <code>isDenied</code> iterate the roles on <code>context.user.roles</code>.</p>
+<p>ACL matching (<code>api.acl.isMatched</code>) returns the first matched ACL name, or
+the negative match when an entry starts with <code>-</code>. <code>isAllowed</code> / <code>isDenied</code>
+iterate the roles on <code>context.user.roles</code>.</p>
 <h3 id="global-%2F-programmatic-mounting-modes">Global / programmatic mounting modes</h3>
 <p>The guard can be wired two ways.</p>
 <p><strong>Programmatic (full control)</strong> — mount handlers yourself:</p>
@@ -561,18 +563,18 @@ middleware-users-profile-path   = /profile
 middleware-users-login-redirect = /login.html
 
 # Public endpoints
-api-acl-add-* = ^/(app|profile|logout)
+api-acl-add-*-* = ^/(app|profile|logout)
 
 # Role-gated endpoints
-api-acl-add-admin = ^/admin
+api-acl-add-*-admin = ^/admin
 api-acl-allow-admin = admin
 
-api-acl-add-staff = ^/staff
+api-acl-add-*-staff = ^/staff
 api-acl-allow-staff = staff
 
 # Token-guarded API area: only the &quot;api&quot; role may use bearer tokens
 middleware-users-enable-token = /api/*
-api-acl-add-api = ^/api
+api-acl-add-*-api = ^/api
 api-acl-allow-api = api
 </code></pre>
 <p>Result: <code>/app/*</code>, <code>/admin/*</code>, <code>/staff/*</code> require a logged-in session; <code>/admin/*</code> additionally needs the <code>admin</code> role and <code>/staff/*</code> needs <code>staff</code>. <code>/api/*</code> requires a valid bearer token held by a user with the <code>api</code> role. Unauthenticated cookie requests to a guarded path are redirected to <code>/login.html</code>.</p>

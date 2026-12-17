@@ -74,10 +74,12 @@ const api =
  *
  * The API module incorporates the middleware app via __api.app__ function.
  *
- * The server spawns worker processes or threeads to perform actual operations, monitors
+ * The server by default uses worker threads to perform actual operations, monitors
  * the workers if they die and restart them automatically.
  *
- * How many workers to spawn can be configured via __-app-workers__ config parameter.
+ * To use worker processes via the cluster module instead set __api-worker-threads = 0__
+ *
+ * How many workers to spawn can be configured via __app-workers__ config parameter.
  *
  */
 
@@ -104,7 +106,7 @@ module.exports = {
         { name: "idle-timeout", type: "number", min: 0, max: 3600000, descr: "HTTP request idle timeout for servers in ms, how long to keep the connection socket open, this does not affect Long Poll requests" },
         { name: "keep-alive-timeout", type: "int", descr: "Number of milliseconds to keep the HTTP conection alive" },
         { name: "request-timeout", type: "int", min: 0, descr: "Number of milliseconds to receive the entire request from the client" },
-        { name: "reuse-port", type: "bool", descr: "Allow multiple sockets on the same host to bind to the same port" },
+        { name: "reuse-port", type: "bool", descr: "Allow multiple sockets on the same host to bind to the same port, default is true on Linux in threads mode" },
         { name: "exit-on-error", type: "bool", descr: "Exit on uncaught exception in the route handler, shutdown the worker process gracefully" },
         { name: "run-mode", descr: "als - run inside async local storage `lib.als`, domain - run inside node:domain, other - direct callback" },
         { name: "context-options", type: "map", obj: "context-options", merge: 1, descr: "Options for every request context", example: "trustProxy:false, noHashSecret:true" },
@@ -139,6 +141,9 @@ module.exports = {
      */
     backlog: 5000,
 
+    /** @var {boolean} - reuse same port by all threads, true on Linux */
+    reusePort: app.platform === "linux",
+
     /** @var {object} ssl - SSL/TLS params for https server
      */
     ssl: {
@@ -170,7 +175,10 @@ module.exports = {
 
     runMode: "als",
 
-    workerConfig: lib.objCreate({ name: "api" }),
+    workerConfig: lib.objCreate({
+        name: "api",
+        threads: true,
+    }),
 
     /** @var {int} - worker delay to start
      * @default

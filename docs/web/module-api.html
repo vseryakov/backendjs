@@ -93,9 +93,10 @@
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>HTTP API to the server from the clients, this module implements the basic HTTP(S) API functionality with some common features.</p>
 <p>The API module incorporates the middleware app via <strong>api.app</strong> function.</p>
-<p>The server spawns worker processes or threeads to perform actual operations, monitors
+<p>The server by default uses worker threads to perform actual operations, monitors
 the workers if they die and restart them automatically.</p>
-<p>How many workers to spawn can be configured via <strong>-app-workers</strong> config parameter.</p></li></ul></dd>
+<p>To use worker processes via the cluster module instead set <strong>api-worker-threads = 0</strong></p>
+<p>How many workers to spawn can be configured via <strong>app-workers</strong> config parameter.</p></li></ul></dd>
     
 
     
@@ -103,7 +104,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line31">line 31</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line33">line 33</a>
     </li></ul></dd>
     
 
@@ -212,7 +213,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line105">line 105</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line110">line 110</a>
     </li></ul></dd>
     
 
@@ -270,7 +271,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line38">line 38</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line40">line 40</a>
     </li></ul></dd>
     
 
@@ -390,7 +391,7 @@ the workers if they die and restart them automatically.</p>
   {
     "name": "reuse-port",
     "type": "bool",
-    "descr": "Allow multiple sockets on the same host to bind to the same port"
+    "descr": "Allow multiple sockets on the same host to bind to the same port, default is true on Linux in threads mode"
   },
   {
     "name": "exit-on-error",
@@ -526,7 +527,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line99">line 99</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line104">line 104</a>
     </li></ul></dd>
     
 
@@ -595,7 +596,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line151">line 151</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line159">line 159</a>
     </li></ul></dd>
     
 
@@ -787,6 +788,67 @@ the workers if they die and restart them automatically.</p>
 
         
             
+<h4 class="name" id=".reusePort"><span class="type-signature type-signature-static">(static) </span>reusePort<span class="type-signature"> :boolean</span></h4>
+
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>reuse same port by all threads, true on Linux</p></li></ul></dd>
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line92">line 92</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+        
+            
 <h4 class="name" id=".workerDelay"><span class="type-signature type-signature-static">(static) </span>workerDelay<span class="type-signature"> :int</span></h4>
 
 
@@ -804,7 +866,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line125">line 125</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line133">line 133</a>
     </li></ul></dd>
     
 
@@ -870,7 +932,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line84">line 84</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line86">line 86</a>
     </li></ul></dd>
     
 
@@ -931,7 +993,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line78">line 78</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line80">line 80</a>
     </li></ul></dd>
     
 
@@ -997,7 +1059,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line73">line 73</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line75">line 75</a>
     </li></ul></dd>
     
 
@@ -1063,7 +1125,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line89">line 89</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line94">line 94</a>
     </li></ul></dd>
     
 
@@ -1316,7 +1378,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line238">line 238</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line246">line 246</a>
     </li></ul></dd>
     
 
@@ -1521,7 +1583,7 @@ the workers if they die and restart them automatically.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line263">line 263</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line271">line 271</a>
     </li></ul></dd>
     
 
@@ -2561,7 +2623,7 @@ Calls <code>configureWebServer</code> methods to allow other modules to setup se
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line185">line 185</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line193">line 193</a>
     </li></ul></dd>
     
 
@@ -3408,7 +3470,7 @@ api.limiter([context.userId,context.path], { rate: 10, interval: 3600000 }, lib.
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line280">line 280</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line288">line 288</a>
     </li></ul></dd>
     
 
@@ -4035,7 +4097,7 @@ const { err, data } = api.validate(context, schema, opts);</code></pre>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line220">line 220</a>
+        <a href="lib_api.js.html">lib/api.js</a>, <a href="lib_api.js.html#line228">line 228</a>
     </li></ul></dd>
     
 
