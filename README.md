@@ -37,6 +37,7 @@ import { app, api, db, logger } from 'backendjs'
    - The framework is built around a modular design, where each module can be configured via command-line arguments or configuration files.
    - Minimum external dependencies, extensive library of useful utilities, functions and algorithms included like text conversions, crypto wrappers, process management and more
    - Essential dependencies like `redis`, `pg`, `ws`, `croner`, `nodemailer` are bundled in the package inside the dist/ folder to minimize dependency on npm install.
+   - CJS and ESM compatible, heavily documented with JSDoc, Typescript types are provided for essential classes.
 
 2. **Database Abstraction**
    - Supports multiple databases: **SQLite, Rqlite, PostgreSQL-wire compatible (PostgreSQL, DSQL, CockroachDB), RDS Data API, DynamoDB, Elasticsearch**.
