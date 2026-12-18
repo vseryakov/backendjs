@@ -8,22 +8,22 @@ describe("ACL tests", () => {
     var argv = [
         "-api-acl-allow-admin", "auth, admin, manager, -userallow, -manageronly",
         "-api-acl-allow-manager", "manager, user, -useronly, -billing",
-        "-api-acl-allow-user", "user, userallow",
+        "-api-acl-allow-user", "user, userallow, useronly",
         "-api-acl-allow-billing", "billing, manager",
 
         "-api-acl-deny-manager", "useronly",
         "-api-acl-deny-user", "userdeny",
 
-        "-api-acl-add-get-*", "^/auth",
+        "-api-acl-add-get-*", "/auth",
 
-        "-api-acl-add-*-admin", "^/admin",
-        "-api-acl-add-*-manager", "^/manager",
-        "-api-acl-add-*-billing", "^/manager/billing",
-        "-api-acl-add-*-user", "^/user",
-        "-api-acl-add-*-userallow", "^/allow",
-        "-api-acl-add-get,post-userdeny", "^/userdeny",
-        "-api-acl-add-*-useronly", "^/useronly",
-        "-api-acl-add-*-manageronly", "^/manageronly",
+        "-api-acl-add-*-admin", "/admin,/admin/*",
+        "-api-acl-add-*-manager", "/manager,/manager/*",
+        "-api-acl-add-*-billing", "/manager/billing",
+        "-api-acl-add-*-user", "/user,/user/*",
+        "-api-acl-add-*-userallow", "/allow",
+        "-api-acl-add-get,post-userdeny", "/userdeny,/user/deny",
+        "-api-acl-add-*-useronly", "/useronly",
+        "-api-acl-add-*-manageronly", "/manager/only",
     ];
 
     var checks = [
@@ -50,21 +50,21 @@ describe("ACL tests", () => {
         { status: 403, path: "/user", roles: "admin" },
         { status: 200, path: "/user", roles: "manager" },
 
-        { status: 200, path: "/useronly", roles: "user", code: "DENY" },
+        { status: 200, path: "/useronly", roles: "user" },
         { status: 403, path: "/useronly", roles: "manager", code: "DENY" },
 
-        { status: 200, path: "/userdeny", roles: "manager" },
+        { status: 403, path: "/userdeny", roles: "manager" },
         { status: 403, path: "/userdeny", roles: "user", code: "DENY" },
-        { status: 200, path: "/userdeny", roles: "user", method: "PATCH" },
+        { status: 200, path: "/user/deny", roles: "user", method: "PATCH" },
 
         { status: 403, path: "/manager" },
         { status: 403, path: "/manager", roles: "user" },
         { status: 200, path: "/manager", roles: "manager" },
         { status: 200, path: "/manager", roles: "admin" },
 
-        { status: 200, path: "/manageronly", roles: "manager" },
-        { status: 403, path: "/manageronly", roles: "user" },
-        { status: 403, path: "/manageronly", roles: "admin" },
+        { status: 200, path: "/manager/only", roles: "manager" },
+        { status: 403, path: "/manager/only", roles: "user" },
+        { status: 403, path: "/manager/only", roles: "admin" },
 
         { status: 200, path: "/manager/billing", roles: "billing" },
         { status: 200, path: "/manager", roles: "billing" },
@@ -76,8 +76,6 @@ describe("ACL tests", () => {
     app.parseArgs(argv);
     const context = { user: {} };
 
-    logger.setLevel(process.env.BKJS_TEST_LOG)
-
     it("checks all acls", (t, callback) => {
 
         for (const check of checks) {
@@ -85,9 +83,9 @@ describe("ACL tests", () => {
             context.user.id = check.roles || "anon";
             context.user.roles = lib.split(check.roles);
             context.path = check.path;
-            logger.debug("checking:", check);
+            logger.debug("checking:", api.acl.name, check);
             const err = api.users.authorize(context);
-            logger.debug("checked:", err);
+            logger.debug("checked:", api.acl.name, err);
             assert.ok((err?.status || 200) === check.status, lib.inspect({ check, err, user: context.user }));
             if (err && check.code !== undefined) {
                 assert.ok((err.code || "") === check.code, lib.inspect({ check, err }));
