@@ -38,6 +38,6 @@ module.exports = {
         },
         tutorialsOrder: ["start", "reference", "api-usage", "lib-usage",
             "db-usage", "cache-usage", "aws-usage", "queue-client", "queue-usage",
-            "jobs-usage", "users-usage", "sso-usage", "bkjs"]
+            "jobs-usage", "users-usage", "sso-usage", "validate-usage", "bkjs"]
     }
 };
