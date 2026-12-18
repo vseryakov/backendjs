@@ -380,14 +380,15 @@ After a user is authenticated, `middleware.users.authorize` decides whether this
 
 The error messages come from configured `middleware-users-err-deny` / `middleware-users-err-nomatch` (via the `err-(.+)` config pattern).
 
-Define ACLs as groups of regexes named and assigned to roles:
+Define ACLs as groups of paths named and assigned to roles, paths are stored and matched as route, similar how
+the api routing works.
 
 ```
-# A named ACL is a list of path regexes with optional methods
-api-acl-add-*-admin  = ^/admin
-api-acl-add-*-api    = ^/api
-api-acl-add-get,post-public = ^/profile
-api-acl-add-get-public = ^/app
+# A named ACL is a list of paths with optional methods
+api-acl-add-*-admin  = /admin
+api-acl-add-*-api    = /api/*
+api-acl-add-get,post-public = /profile
+api-acl-add-get-public = /app, /app/*
 
 # Assign ACLs to a role. A leading "-" means deny that ACL for the role.
 api-acl-allow-admin  = admin, -public
@@ -464,18 +465,18 @@ middleware-users-profile-path   = /profile
 middleware-users-login-redirect = /login.html
 
 # Public endpoints
-api-acl-add-*-* = ^/(app|profile|logout)
+api-acl-add-*-* = /app,/profile,/logout
 
 # Role-gated endpoints
-api-acl-add-*-admin = ^/admin
+api-acl-add-*-admin = /admin/*
 api-acl-allow-admin = admin
 
-api-acl-add-*-staff = ^/staff
+api-acl-add-*-staff = /staff/*
 api-acl-allow-staff = staff
 
 # Token-guarded API area: only the "api" role may use bearer tokens
 middleware-users-enable-token = /api/*
-api-acl-add-*-api = ^/api
+api-acl-add-*-api = /api/*
 api-acl-allow-api = api
 ```
 
