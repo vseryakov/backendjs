@@ -48,8 +48,8 @@ case "$BKJS_CMD" in
 
   install-symlink)
     set -e
-    ln -sf node_modules/.bin bin
     mkdir -p node_modules/.bin
+    rm -f bin && ln -sf node_modules/.bin bin
     cd node_modules
     ln -sF $BKJS_DIR backendjs
     cd .bin
