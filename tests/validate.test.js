@@ -170,15 +170,15 @@ describe("lib.validate checks", function () {
     assert.deepStrictEqual(lib.validate(q, s, { prefix: "p.", existing: 1, defaults: { b: { dflt: 7 } } })?.data, { __proto__: null, a: 5 }); // b not in query => skipped
   });
 
-  it("supports setnull option (direct match and flag match)", function () {
+  it("supports set_null option (direct match and flag match)", function () {
     const q = { a: "NULL", b: "1" };
     const s = { a: { type: "string" }, b: { type: "int" } };
 
     // direct match
-    assert.deepStrictEqual(lib.validate(q, s, { setnull: "NULL" })?.data, { __proto__: null, a: null, b: 1 });
+    assert.deepStrictEqual(lib.validate(q, s, { set_null: "NULL" })?.data, { __proto__: null, a: null, b: 1 });
 
     // flag match
-      assert.deepStrictEqual(lib.validate({ a: "null" }, s, { setnull: "null" })?.data, { __proto__: null, a: null });
+      assert.deepStrictEqual(lib.validate({ a: "null" }, s, { set_null: "null" })?.data, { __proto__: null, a: null });
   });
 
   it("applies dflt when missing, and dflt_empty when empty", function () {
@@ -280,6 +280,29 @@ describe("lib.validate checks", function () {
       c: { type: "list", max_list: 3, trunc: 1 },
       d: { type: "list", keep_empty: 0 },
       e: { type: "list", flatten: 1, empty: 1 },
+    };
+    assert.deepStrictEqual(lib.validate(q, { a: s.a }).data?.a, ["a", "b", "c"]);
+    assert.deepStrictEqual(lib.validate(q, { b: s.b }).data?.b, ["a", "c"]);
+    assert.deepStrictEqual(lib.validate(q, { c: s.c }).data?.c, ["a", "b", "c"]);
+
+    // depending on split impl, empty entries may be dropped; ensure a/b remain
+    const rd = lib.validate(q, { d: s.d }).data?.d;
+    assert.ok(Array.isArray(rd));
+    assert.ok(rd.includes("a") && rd.includes("b"));
+
+    const re = lib.validate(q, { e: s.e }).data?.e;
+    assert.ok(Array.isArray(re));
+    assert.ok(re.includes("x") && re.includes("y"));
+  });
+
+  it("set type: split/filter/no_value/min_list/max_list/trunc/flatten", function () {
+    const q = { a: "a,b,c", b: "a,b,c", c: "a,b,c,d", d: "a,,b", e: [["x"], ["y"]] };
+    const s = {
+      a: { type: "set" },
+      b: { type: "set", values: ["a", "c"] },
+      c: { type: "set", max_list: 3, trunc: 1 },
+      d: { type: "set", keep_empty: 0 },
+      e: { type: "set", flatten: 1, empty: 1 },
     };
     assert.deepStrictEqual(lib.validate(q, { a: s.a }).data?.a, ["a", "b", "c"]);
     assert.deepStrictEqual(lib.validate(q, { b: s.b }).data?.b, ["a", "c"]);
@@ -436,4 +459,14 @@ describe("lib.validate checks", function () {
     const s = { a: { set_empty: "X" } };
     assert.deepStrictEqual(lib.validate(q, s).data, { __proto__: null, a: "X" });
   });
+
+  it("partial data on error with details", function () {
+    const q = { a: 1 };
+    const s = { a: { type: "int" }, b: { required: 1 } };
+    const rc = lib.validate(q, s)
+    assert.ok(rc.err);
+    assert.strictEqual(rc.details?.required, 1);
+    assert.deepStrictEqual(rc.data, { __proto__: null, a: 1 });
+  });
+
 });

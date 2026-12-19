@@ -13,6 +13,7 @@ export interface ConfigOptions {
     dot?: boolean;
     map_type?: string;
     name_type?: string;
+    value_type?: string;
     same_type?: boolean;
     no_value?: string | string[];
     sort?: boolean;
@@ -29,6 +30,7 @@ export interface ConfigOptions {
     delimiter?: string;
     ephemeral?: boolean;
     strip?: string;
+    value_strip?: string;
     once?: boolean;
     existing?: boolean;
     nreplace?: Record<string, string>;

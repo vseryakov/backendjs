@@ -19,16 +19,21 @@ function authorize(context)
 {
     const q = context.query;
     const url = new URL(q.redirect_uri);
+    const params = { state: q.state };
+
     url.searchParams.set("state", q.state);
     if (idp.deny) {
         url.searchParams.set("error", "access_denied");
+        params.error = "access_denied"
     } else {
         const code = lib.random();
         idp.codes[code] = { ...q, sub: idp.sub };
         url.searchParams.set("code", code);
+        params.code = code;
     }
-    if (idp.iss) url.searchParams.set("iss", idp.iss);
-    context.redirect(302, url.toString());
+    if (idp.iss) url.searchParams.set("iss", idp.iss), params.iss = idp.iss;
+    //context.redirect(302, url.toString());
+    context.redirect(302, q.redirect_uri, params);
 }
 
 function checkCode(context, client_id, client_secret)
