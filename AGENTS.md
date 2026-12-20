@@ -9,4 +9,6 @@
 - Add a comment only when the code can't explain itself, usually to say why. Write for someone reading the code
 later and keep under 200 characters
 
+- In explanations or docs do not use slang or jargon or any other implicit terms, be clear and explicit
+
 

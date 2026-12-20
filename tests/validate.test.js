@@ -280,6 +280,7 @@ describe("lib.validate checks", function () {
       c: { type: "list", max_list: 3, trunc: 1 },
       d: { type: "list", keep_empty: 0 },
       e: { type: "list", flatten: 1, empty: 1 },
+      s: { type: "list", strict: 1 },
     };
     assert.deepStrictEqual(lib.validate(q, { a: s.a }).data?.a, ["a", "b", "c"]);
     assert.deepStrictEqual(lib.validate(q, { b: s.b }).data?.b, ["a", "c"]);
@@ -293,6 +294,13 @@ describe("lib.validate checks", function () {
     const re = lib.validate(q, { e: s.e }).data?.e;
     assert.ok(Array.isArray(re));
     assert.ok(re.includes("x") && re.includes("y"));
+
+    const se = lib.validate({ s: 1 }, { s: s.s });
+    assert.ok(se.err);
+
+    const nse = lib.validate({ s: [1] }, { s: s.s });
+    assert.ok(nse.data.s?.length);
+
   });
 
   it("set type: split/filter/no_value/min_list/max_list/trunc/flatten", function () {
