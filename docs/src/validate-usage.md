@@ -1,156 +1,104 @@
 # Using Schema Validation
 
-`lib.validate` is the single place backendjs turns raw request data into typed,
-sanitized values. It does two things at once:
-
-1. **Validates** — checks formats, ranges, required fields, returns an error on bad input.
-2. **Converts** — turns incoming data into the types your DB and code expect
-   (`"123"` → number, `"2024-01-01"` → Date).
-
-Validation is intentionally **not strict**: most fields are *converted* first, then
-checked. A numeric field accepts `"123"` and works with the number. Only with `strict`
-(or added range/regexp checks) does an invalid value error out instead of being coerced.
-
----
-
-## Two entry points
-
-### `api.validate(context, schema, options)` — use this in handlers
-
-Reads `context.body` (falls back to `context.query`) and applies global defaults
-automatically (text capped at 512 chars, json at 4 KB, objects at 32 KB, arrays at 512
-items). It also applies per-path defaults from `api-defaults-<LIMIT>-<NAME>` config.
+Use `lib.validate(input, schema, options)` to select fields, convert their values and check them against rules. Each schema key names an input field. Unknown fields are ignored by default. Use the returned `data` rather than the original input.
 
 ```js
-const { err, data } = api.validate(context, {
-    login: { type: "email", required: true },
-    password: { required: true },
-    code: { type: "int", min_num: 100000 },
-});
-if (err) return context.reply(err);   // err is {status, message, name, code}
-```
+const { lib, api } = require("backendjs");
 
-`api.validate` never throws — always returns `{ err, data }`. Reply with `err` when set.
-
-### `lib.validate(query, schema, options)` — low-level
-
-Same logic, but you pass the raw object yourself (e.g. `context.body`) and manage
-global limits/defaults. Use it outside API routes (workers, jobs, CLI).
-
----
-
-## Schema format
-
-A plain object: each key is the property name, the value describes how to validate/convert it.
-
-```js
-{
-    id:       { type: "int" },
-    email:    { type: "email", required: true },
-    count:    { type: "int", min: 1, max: 100, dflt: 5 },
-    name:     { type: "string", max: 32 },
-    state:    { values: ["ok", "bad", "good"] },
-    created:  { type: "datetime" },      // set to now when empty
-    meta:     { type: "json", params: { id: { type: "int" }, name: { required: true } } },
-}
-```
-
-- **`type`** converts the value. Omit for pass-through string.
-- **`required`** — error if final value is empty (`1`/`true`, or an object for compound checks).
-- **`dflt`** — default when missing/empty. **`name`** — store under a different key.
-- **`label`** — friendly error message name. **`ignore`** — skip the parameter.
-
-**Types**: `string`/`text`/`uuid`, `bool`, `int`/`number`/`float`/`counter`/`now`/`random`,
-`list`/`set`, `map`/`obj`/`object`/`array`/`json`, `date`/`time`/`timestamp`/`mtime`/`datetime`,
-and format-checked `email`/`url`/`phone`/`e164`/`regexp`/`token`.
-
----
-
-## Common options
-
-| Option | Effect |
-|--------|--------|
-| `required` | error if final value is empty |
-| `min` / `max` | min/max length (strings/lists/maps) |
-| `min_num` / `max_num` | min/max numeric value |
-| `strict` | reject invalid format/range instead of coercing |
-| `regexp` / `no_regexp` | must / must not match |
-| `values` | allowed values; others dropped |
-| `dflt` | default when missing/empty |
-| `trim` / `upper` / `lower` / `cap` | string transforms |
-| `replace` / `strip` | character replacements / removals |
-| `trunc` | truncate over-`max` instead of erroring |
-| `errmsg` | custom message with `@label@`, `@max@` placeholders |
-| `optional` | date types: don't set current time when empty |
-
----
-
-## Global defaults and limits
-
-`api.validate` always applies `api.defaults` to cap sizes (malicious/fat client protection):
-
-```
-*.string 512  *.json 4000  *.object/array 32000  *.list 512
-```
-
-Override per call via `options.defaults` (`{ "*.string": { max: 1024 } }`), or globally
-with config `api-defaults-<LIMIT>-<NAME>`:
-
-```ini
-api-defaults-max-name = 128              # every string field
-api-defaults-maxlist-/endpoint-groups = 255   # list on /endpoint route
-```
-
----
-
-## In the API
-
-### 1. Manual validation in handlers (most common)
-
-Define a schema once, reuse across routes:
-
-```js
-const schema = {
-    first_name: { required: 1, max: 32 },
-    email: { type: "email" },
-    logo: { type: "url" },
+const search = {
+    q: { trim: true, max: 128 },
+    count: { type: "int", strict: true, min_num: 1, max_num: 100, dflt: 10 },
 };
 
-function createContact(context) {
-    const { err, data } = api.validate(context, schema);
-    if (err) return context.reply(err);
-    db.add("contacts", data, {}, cb);   // data holds only valid, converted values
-}
+lib.validate({ q: "  Ada  ", count: "5", extra: true }, search);
+// { data: { q: "Ada", count: 5 } }
 ```
 
-### 2. Config-driven middleware (no per-route code)
-
-`middleware/validate` validates params/query/body automatically and can rate-limit by
-the same parameters. Validated values are written back to `context.*` for reuse.
-
-```ini
-middleware-validate-params-get,post-accountId-/account/:accountId/* = type:int,strict:true,min:100000,required:true,rate:100
-middleware-validate-body-post-login-/login = type:email,max:128,required:true
-```
-
-Good for global rules (tenant ids, auth params) without boilerplate.
-
----
-
-## Helper validators
-
-Quick single-value checks returning the first valid value (or a default):
+**Check `err` before using `data`.** Validation stops at the first error. A field error returns `{ err, data, details }`. `data` may be incomplete, and `details` contains the field options used for validation. For example, `count: "abc"` produces:
 
 ```js
-lib.validNumber(0, "12x", 42);  // 42
-lib.validPositive(-1, "10");    // 10
-lib.validBool("yes", false);    // false
-lib.validVersion("1.2.0", ">=1.0");  // true
+// err
+{ status: 400, code: "validate", name: "count", message: "count must be a number" }
 ```
 
----
+Pass `{ strict: true }` as the third argument to reject unknown fields. This returns only `{ err }` with code `"unknown"`. It does not disable type conversion. On a numeric field, `strict: true` rejects non-numeric input but still accepts numeric strings.
 
-## Notes
+## Common field rules
 
-- **Empty values are omitted** from `data` (use `dflt` for defaults, `empty: true` to keep them).
-- Full option reference is in the JSDoc of `lib/lib/validate.js` (`ValidateOptions`).
+| Rule | Effect |
+| --- | --- |
+| `type` | Convert to a type such as `int`, `bool`, `email` or `date`. Omit for strings. |
+| `required: true` | Reject a missing or empty result after conversion and filtering. |
+| `dflt` | Supply a value when the input is missing or `undefined`. Add `dflt_empty: true` for empty input too. |
+| `name` | Save the result under a different key. |
+| `trim`, `lower`, `upper` | Remove surrounding whitespace or change case. |
+| `min`, `max` | Check string length. Add `trunc: true` to shorten long strings instead of rejecting them. |
+| `min_num`, `max_num` | Reject numbers outside the specified range. |
+| `regexp`, `values` | Omit a string that fails the pattern or is not in the allowed list. Add `required: true` to reject it. |
+| `label`, `errmsg` | Customize the field name or message, for example `errmsg: "@label@ must be at most @max@ characters"`. |
+
+## Validate a list or set
+
+By default, `list` and `set` accept arrays or separated strings such as `"read,write"`. Use field-level `strict` when the client must send an array.
+
+```js
+const permissions = {
+    roles: {
+        type: "list",
+        required: true,
+        strict: true,
+        values: ["reader", "writer", "owner"],
+        required_values: ["writer", "owner"],
+        max_list: 3,
+    },
+};
+```
+
+- `values` returns an error on not allowed items; `no_value` silently excludes listed items.
+- `required_values` requires **at least one** listed item, not all of them. Here, `["reader", "writer"]` passes and `["reader"]` fails. Use `required` as well to reject a missing field.
+- `min_list` and `max_list` check the number of items after filtering.
+
+## Validate nested input and partial updates
+
+Use `params` to validate an object or each object in an array. Use `type: "json"` for a JSON string that needs parsing first.
+
+```js
+const contact = {
+    name: { required: true, trim: true, max: 64 },
+    phones: { type: "array", params: { number: { type: "phone", required: true } } },
+};
+
+lib.validate({ phones: "clear" }, contact, { existing: true, set_null: "clear" });
+// { data: { phones: null } }
+```
+
+`existing: true` skips absent fields, including their defaults and required checks. `set_null` converts a matching input directly to `null`, bypassing field validation. Choose a marker only if clients may clear the field.
+
+## Use in API handlers
+
+`api.validate(context, schema, options)` calls `lib.validate` with `context.body` or, if absent, `context.query`. Pass `{ query: true }` to read the query explicitly or `{ params: true }` to validate path parameters.
+
+```js
+api.app.get("/contacts", (context) => {
+    const { err, data } = api.validate(context, search, { query: true });
+    if (err) return context.reply(err);
+    listContacts(data, (err, rows) => context.reply(err, rows));
+});
+```
+
+`api.defaults` supplies missing rules, including a 512-character limit for ordinary strings. Explicit field rules take precedence. To set a default for one route, use the path and field name in the configuration:
+
+```ini
+api-defaults-max-/contacts-q = 80
+```
+
+This applies only if `q` has no explicit `max`. For checks shared across routes, enable the validation middleware:
+
+```ini
+middleware-validate-enable = true
+middleware-validate-query-get-accountId-/contacts/* = type:int,strict:true,min_num:1,required:true
+```
+
+The middleware replies immediately on error. On success it merges converted values into the request, leaving unrelated fields in place.
+
+See [field options](../../lib/lib/validate.js), [the API wrapper](../../lib/api/util.js) and [validation middleware](../../lib/middleware/validate.js).

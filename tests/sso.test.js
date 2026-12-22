@@ -197,11 +197,11 @@ describe("SSO middleware", async () => {
         assert.equal(replay.status, 400);
 
         // Same subject maps to the same local user
-        const user = await api.users.aget({ login: "sso:" + lib.hash(`test,${ISSUER},${idp.sub}`, "sha256", "hex") });
-        assert.equal(user.data?.name, "Oidc User");
+        const { user } = await api.users.aget({ login: "sso:" + lib.hash(`test,${ISSUER},${idp.sub}`, "sha256", "hex") });
+        assert.equal(user?.name, "Oidc User");
         const rc2 = await callback(await login("test"));
         assert.equal(rc2.status, 302);
-        assert.equal((await api.users.aget({ login: user.data.login })).data?.id, user.data.id);
+        assert.equal((await api.users.aget({ login: user.login })).user?.id, user.id);
     });
 
     it("rejects invalid callback state", async () => {
@@ -246,8 +246,8 @@ describe("SSO middleware", async () => {
             const rc = await callback(await login("test"));
             assert.equal(rc.status, 401, lib.stringify(c));
         }
-        const user = await api.users.aget({ login: "sso:" + lib.hash(lib.stringify(["test", ISSUER, idp.sub]), "sha256", "hex") });
-        assert.ok(!user.data);
+        const { user } = await api.users.aget({ login: "sso:" + lib.hash(lib.stringify(["test", ISSUER, idp.sub]), "sha256", "hex") });
+        assert.ok(!user);
     });
 
     it("completes the OAuth2 userinfo flow", async () => {
@@ -262,8 +262,8 @@ describe("SSO middleware", async () => {
         assert.equal(rc.resheaders.location, "/");
         assert.equal((await get("/app/1", flow.jar)).status, 200);
 
-        const user = await api.users.aget({ login: "sso:" + lib.hash(`github,${sso.providers.github.issuer},${idp.sub}`, "sha256", "hex") });
-        assert.equal(user.data?.name, "Octo Cat");
+        const { user } = await api.users.aget({ login: "sso:" + lib.hash(`github,${sso.providers.github.issuer},${idp.sub}`, "sha256", "hex") });
+        assert.equal(user?.name, "Octo Cat");
     });
 
     it("does not create users without auto-create", async () => {

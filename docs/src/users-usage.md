@@ -77,13 +77,13 @@ All find/update/delete operations locate a user by `login` or `id`. A plain stri
 
 ```js
 // by login
-const { err, data: user } = await api.users.aget("john@mail.com");
+const { err, user } = await api.users.aget("john@mail.com");
 
 // by id
-const { err, data: user } = await api.users.aget("00000000-0000-0000-0000-000000000001");
+const { err, user } = await api.users.aget("00000000-0000-0000-0000-000000000001");
 
 // explicit
-const { err, data } = await api.users.aget({ login: "john@mail.com" });
+const { err, user } = await api.users.aget({ login: "john@mail.com" });
 ```
 
 Looking up by `id` goes through `db.select` with a `cacheKeyName: "id"`, so cached lookups are cheap (see *Caching* below).
@@ -97,7 +97,7 @@ Looking up by `id` goes through `db.select` with a `cacheKeyName: "id"`, so cach
 const { err, secret } = await lib.aprepareSecret("sup3rSecret!");
 if (err) throw err;
 
-const { data: user } = await api.users.aadd({
+const { user } = await api.users.aadd({
      login: "john@mail.com",
      name:  "John Doe",
      roles: ["user"],
@@ -115,7 +115,7 @@ Note: `api.users.add` normalizes a non-UUID `id` away so the DB always generates
 Updates by `login` (required). Any other field is applied; `name`/`id` that don't parse are dropped.
 
 ```js
-const { err, data } = await api.users.aupdate({
+const { err, user } = await api.users.aupdate({
      login: "john@mail.com",
      name: "John Q. Doe",
      roles: ["admin"],

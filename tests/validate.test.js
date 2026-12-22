@@ -105,7 +105,7 @@ describe("lib.validate checks", function () {
         assert.strictEqual(q.data?.timestamp, 1000);
 
         q = lib.validate({ state: "ok,done,error", flag: false }, schema, opts);
-        assert.partialDeepStrictEqual(q.data?.state, ["ok"]);
+        assert.ok(q.err);
         assert.strictEqual(q.data?.flag, undefined);
 
         q = lib.validate({ obj: { id: "1", descr: "1", name: "1" } }, schema, opts);
@@ -273,7 +273,7 @@ describe("lib.validate checks", function () {
   });
 
   it("list type: split/filter/no_value/min_list/max_list/trunc/flatten", function () {
-    const q = { a: "a,b,c", b: "a,b,c", c: "a,b,c,d", d: "a,,b", e: [["x"], ["y"]] };
+    const q = { a: "a,b,c", b: "a,c", c: "a,b,c,d", d: "a,,b", e: [["x"], ["y"]] };
     const s = {
       a: { type: "list" },
       b: { type: "list", values: ["a", "c"] },
@@ -301,10 +301,13 @@ describe("lib.validate checks", function () {
     const nse = lib.validate({ s: [1] }, { s: s.s });
     assert.ok(nse.data.s?.length);
 
+    const ve = lib.validate({ b: "a,b" }, s);
+    assert.ok(ve.err);
+
   });
 
   it("set type: split/filter/no_value/min_list/max_list/trunc/flatten", function () {
-    const q = { a: "a,b,c", b: "a,b,c", c: "a,b,c,d", d: "a,,b", e: [["x"], ["y"]] };
+    const q = { a: "a,b,c", b: "a,c", c: "a,b,c,d", d: "a,,b", e: [["x"], ["y"]] };
     const s = {
       a: { type: "set" },
       b: { type: "set", values: ["a", "c"] },
@@ -324,6 +327,10 @@ describe("lib.validate checks", function () {
     const re = lib.validate(q, { e: s.e }).data?.e;
     assert.ok(Array.isArray(re));
     assert.ok(re.includes("x") && re.includes("y"));
+
+    const ve = lib.validate({ b: "a,b" }, s);
+    assert.ok(ve.err);
+
   });
 
   it("map type: parses k:v pairs and supports map_type", function () {
@@ -402,13 +409,14 @@ describe("lib.validate checks", function () {
   });
 
   it("values / no_value / values_map post-processing", function () {
-    const q = { a: "x", b: "x", c: "x" };
+    const q = { a: "", b: "x", c: "x" };
     const s = {
-      a: { values: ["y"] },                 // not allowed => deleted
+      a: { values: ["y"] },                 // not allowed => error
       b: { no_value: "x" },                  // equals no_value => deleted
       c: { values_map: ["x", "z"] },        // remap
     };
     assert.deepStrictEqual(lib.validate(q, s)?.data, { __proto__: null, c: "z" });
+    assert.ok(lib.validate({ a: "x" }, s)?.err);
   });
 
   it("defaults: applies typed and wildcard defaults, dprefix and '**' overrides", function () {

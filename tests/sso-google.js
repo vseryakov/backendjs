@@ -83,12 +83,12 @@ describe("SSO Google localhost", async () => {
         console.log("Open in the browser to sign in:", url);
         spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { stdio: "ignore" }).on("error", lib.noop);
 
-        const user = await loggedIn;
-        assert.match(user?.login, /^sso:[0-9a-f]{64}$/);
-        assert.ok(user.id);
+        const _user = await loggedIn;
+        assert.match(_user?.login, /^sso:[0-9a-f]{64}$/);
+        assert.ok(_user.id);
 
-        const { data } = await api.users.aget({ login: user.login });
-        assert.equal(data?.id, user.id);
-        console.log("Logged in:", data.login, data.name);
+        const { user } = await api.users.aget({ login: user.login });
+        assert.equal(user?.id, _user.id);
+        console.log("Logged in:", user.login, user.name);
     });
 });

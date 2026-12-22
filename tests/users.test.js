@@ -22,10 +22,10 @@ describe('Users middleware tests', async () => {
         api.app.all("/app/1", (context) => { context.send(200, "app") })
         api.app.all("/admin/1", (context) => { context.send(200, "admin") })
 
-        const { data } = await api.users.aget(uuid);
-        if (data) {
-            await api.users.aupdate({ login: data.login, secret: lib.hash(authorization) })
-            authorization = "Bearer p_" + data.login + authorization;
+        const { user } = await api.users.aget(uuid);
+        if (user) {
+            await api.users.aupdate({ login: user.login, secret: lib.hash(authorization) })
+            authorization = "Bearer p_" + user.login + authorization;
         }
     });
 
