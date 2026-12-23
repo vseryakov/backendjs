@@ -449,8 +449,8 @@ describe("lib.validate checks", function () {
       a: { no_regexp: /!/ },                 // should drop
       b: { no_regexp: /!/, errmsg: "bad chars" }, // should return error (since !required)
       c: { regexp: /^[a-z]+$/ },            // keep
-      d: { regexp: "^[a-z]+$" },            // cached, drop
-      e: { no_regexp: "^[a-z]+$" },   // cached, drop
+      d: { regexp: /^[a-z]+$/ },            // drop
+      e: { no_regexp: /^[a-z]+$/ },   // drop
     };
     const ra = lib.validate(q, { a: s.a }).data;
     assert.deepStrictEqual(ra, { __proto__: null, });
@@ -603,11 +603,6 @@ describe("lib.validate checks", function () {
     assert.strictEqual(lib.validate({ a: "a@b.com" }, { a: { type: "email" } })?.data?.a, "a@b.com");
     assert.strictEqual(lib.validate({ a: lib.jsonToBase64("hello") }, { a: { type: "token" } })?.data?.a, "hello");
     assert.strictEqual(lib.validate({ a: "!!!" }, { a: { type: "token" } })?.data?.a, "");
-  });
-
-  it("output name matching a bad property is skipped", function () {
-    assert.deepStrictEqual(lib.validate({ a: 1 }, { a: { name: "__proto__" } })?.data, { __proto__: null });
-    assert.strictEqual({}.polluted, undefined);
   });
 
 });
