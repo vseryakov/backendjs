@@ -398,10 +398,11 @@ describe("lib.validate checks", function () {
     assert.strictEqual(lib.validate(q1, s1).err?.message, "a required");
 
     // delayed required: if b is present then a required
-    const q2 = { b: "1" };
+    const q2 = { b: "1", c: 1 };
     const s2 = {
-      a: { required: { b: "1" } },
-      b: { type: "int", errmsg: "a needed when b=1" },
+      a: { required: { b: "1" }, errmsg: "a needed when b=1" },
+      b: { type: "int" },
+      c: {},
     };
 
     const r = lib.validate(q2, s2).err?.message;
@@ -479,6 +480,134 @@ describe("lib.validate checks", function () {
     assert.ok(rc.err);
     assert.strictEqual(rc.details?.required, 1);
     assert.deepStrictEqual(rc.data, { __proto__: null, a: 1 });
+  });
+
+  it("strict: missing optional fields pass, unknown fields fail", function () {
+    const s = { a: { type: "int" } };
+    assert.deepStrictEqual(lib.validate({}, s, { strict: 1 })?.data, { __proto__: null });
+    assert.deepStrictEqual(lib.validate({ a: "1" }, s, { strict: 1 })?.data, { __proto__: null, a: 1 });
+    assert.deepStrictEqual(lib.validate(null, s, { strict: 1 })?.data, { __proto__: null });
+
+    const unknown = lib.validate({ a: 1, evil: 2 }, s, { strict: 1 });
+    assert.strictEqual(unknown.err?.code, "unknown");
+    assert.strictEqual(unknown.err?.message, "Unknown parameter: evil");
+
+    assert.strictEqual(lib.validate({ evil: 1 }, s, { strict: 1, errmsg: { unknown: "nope" } })?.err?.message, "nope");
+  });
+
+  it("strict with prefix: only prefixed schema keys pass", function () {
+    const s = { a: { type: "int" }, b: { type: "int" } };
+    const opts = { strict: 1, prefix: "p." };
+    assert.deepStrictEqual(lib.validate({ "p.a": "5", "p.b": "6" }, s, opts)?.data, { __proto__: null, a: 5, b: 6 });
+    assert.deepStrictEqual(lib.validate({ "p.a": "5" }, s, opts)?.data, { __proto__: null, a: 5 });
+
+    for (const q of [{ "p.a": 1, "p.evil": 2 }, { "x.a": 1 }, { a: 1 }, { "p.": 1 }, { pa: 1 }]) {
+      const r = lib.validate(q, s, opts);
+      assert.strictEqual(r.err?.code, "unknown", JSON.stringify(q));
+      assert.match(r.err?.message, /^Unknown parameter: /);
+    }
+    assert.strictEqual(lib.validate({ "x.a": 1 }, s, opts)?.err?.message, "Unknown parameter: x.a");
+  });
+
+  it("helpers: validNumber, validPositive, validBool, validValue, validFunc", function () {
+    assert.strictEqual(lib.validNumber(0, 5), 0);
+    assert.strictEqual(lib.validNumber(NaN, 7), 7);
+    assert.strictEqual(lib.validNumber("5", 3), 3);
+    assert.strictEqual(lib.validNumber("x"), 0);
+
+    assert.strictEqual(lib.validPositive(0, -1, 2), 2);
+    assert.strictEqual(lib.validPositive(Infinity, 2), 2);
+
+    assert.strictEqual(lib.validBool(0, false, true), false);
+    assert.strictEqual(lib.validBool(1, "x"), false);
+
+    assert.strictEqual(lib.validValue(0, false, "x"), "x");
+    assert.strictEqual(lib.validValue(0, false), undefined);
+
+    assert.strictEqual(lib.validFunc(1, () => 42)(), 42);
+    assert.strictEqual(lib.validFunc(1), undefined);
+
+    const { validNumber, validBool } = lib;
+    assert.strictEqual(validNumber(0, 9), 0);
+    assert.strictEqual(validBool(false, true), false);
+  });
+
+  it("validVersion: string comparisons, ranges, and empty arguments", function () {
+    assert.strictEqual(lib.validVersion("1.1", ">=1.2"), false);
+    assert.strictEqual(lib.validVersion("1.2", ">=1.2"), true);
+    assert.strictEqual(lib.validVersion("1.5", "1.2-1.9"), true);
+    assert.strictEqual(lib.validVersion("1.0", "1.2-1.9"), false);
+    assert.strictEqual(lib.validVersion("1.1", ">=2,>=1"), true);
+    assert.strictEqual(lib.validVersion("", ">=2"), true);
+    assert.strictEqual(lib.validVersion("1.1", ""), true);
+  });
+
+  it("post-conversion checks use the converted value", function () {
+    assert.deepStrictEqual(lib.validate({ a: "123" }, { a: { type: "int", no_value: [123] } })?.data, { __proto__: null });
+    assert.deepStrictEqual(lib.validate({ a: "1" }, { a: { type: "int", values_map: [1, 99] } })?.data, { __proto__: null, a: 99 });
+    assert.strictEqual(lib.validate({ a: "2" }, { a: { type: "int", min_num: 10 } })?.err?.message, "a is too small, the min value is 10");
+    assert.strictEqual(lib.validate({ a: "20" }, { a: { type: "int", max_num: 10 } })?.err?.message, "a is too large, the max value is 10");
+    assert.deepStrictEqual(lib.validate({ a: "false" }, { a: { type: "bool", no_value: false } })?.data, { __proto__: null });
+
+    assert.ok(lib.validate({ a: "0,1" }, { a: { type: "list", values: [1, 2], data_type: "int" } })?.err);
+    assert.deepStrictEqual(lib.validate({ a: "1,2" }, { a: { type: "list", data_type: "int", no_value: [1] } })?.data?.a, [2]);
+  });
+
+  it("nested types clear the parent prefix and strict applies to nested fields", function () {
+    const opts = { prefix: "p." };
+    assert.deepStrictEqual(lib.validate({ "p.a": { id: "5" } }, { a: { type: "obj", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
+    assert.deepStrictEqual(lib.validate({ "p.a": { id: "5" } }, { a: { type: "object", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
+    assert.deepStrictEqual(lib.validate({ "p.a": [{ id: "5" }] }, { a: { type: "array", params: { id: { type: "int" } } } }, opts)?.data?.a, [{ __proto__: null, id: 5 }]);
+    assert.deepStrictEqual(lib.validate({ "p.j": JSON.stringify({ id: "5" }) }, { j: { type: "json", params: { id: { type: "int" } } } }, opts)?.data?.j, { __proto__: null, id: 5 });
+
+    assert.deepStrictEqual(lib.validate({ a: { x: 1 } }, { a: { type: "obj" } })?.data?.a, { x: 1 });
+    assert.deepStrictEqual(lib.validate({ a: "abc" }, { a: { type: "obj", params: { id: { type: "int" } } } })?.data, { __proto__: null });
+
+    assert.strictEqual(lib.validate({ a: { id: "5", bogus: 1 } }, { a: { type: "obj", params: { id: { type: "int" } } } }, { strict: 1 })?.err?.message, "Unknown parameter: bogus");
+    assert.deepStrictEqual(lib.validate({ a: { id: "5" } }, { a: { type: "obj", params: { id: { type: "int" }, extra: { type: "int" } } } }, { strict: 1 })?.data?.a, { __proto__: null, id: 5 });
+  });
+
+  it("array strict rejects non-arrays", function () {
+    assert.strictEqual(lib.validate({ a: "hello" }, { a: { type: "array", strict: 1 } })?.err?.message, "a must be an Array");
+    assert.deepStrictEqual(lib.validate({ a: [1, 2] }, { a: { type: "array", strict: 1 } })?.data?.a, [1, 2]);
+  });
+
+  it("date, mtime, timestamp and datetime types", function () {
+    const d = lib.validate({ a: "2024-01-02" }, { a: { type: "date" } })?.data?.a;
+    assert.ok(d instanceof Date);
+    assert.strictEqual(d.toISOString(), "2024-01-02T00:00:00.000Z");
+    assert.strictEqual(lib.validate({ a: "2024-01-02T03:04:05Z" }, { a: { type: "mtime" } })?.data?.a, 1704164645000);
+    assert.strictEqual(lib.validate({ a: "2024-01-02T03:04:05Z" }, { a: { type: "timestamp" } })?.data?.a, "2024-01-02T03:04:05.000Z");
+    assert.strictEqual(lib.validate({ a: "2024-01-02T03:04:05Z" }, { a: { type: "datetime", format: "%Y" } })?.data?.a, "2024");
+    assert.match(lib.validate({ a: "2020-01-01" }, { a: { type: "time", min_date: new Date(2021, 0, 1) } })?.err?.message, /too soon/);
+  });
+
+  it("list required_values and min_list, set uniqueness, map max_list error", function () {
+    assert.deepStrictEqual(lib.validate({ a: "x,openid" }, { a: { type: "list", required_values: ["openid"] } })?.data?.a, ["x", "openid"]);
+    assert.strictEqual(lib.validate({ a: "x,y" }, { a: { type: "list", required_values: ["openid"] } })?.err?.message, "missing value in a");
+    assert.strictEqual(lib.validate({ a: "x" }, { a: { type: "list", min_list: 2 } })?.err?.message, "a is too short, the min size is 2");
+    assert.deepStrictEqual(lib.validate({ a: "x,x,y" }, { a: { type: "set" } })?.data?.a, ["x", "y"]);
+    assert.strictEqual(lib.validate({ a: "x:1,y:2" }, { a: { type: "map", max_list: 1 } })?.err?.message, "a is too long, the max size is 1");
+  });
+
+  it("string transforms and uuid, email, token types", function () {
+    assert.strictEqual(lib.validate({ a: "  hello_world " }, { a: { trim: 1, upper: 1 } })?.data?.a, "HELLO_WORLD");
+    assert.strictEqual(lib.validate({ a: "HELLO" }, { a: { lower: 1 } })?.data?.a, "hello");
+    assert.strictEqual(lib.validate({ a: "hello_world" }, { a: { camel: 1 } })?.data?.a, "helloWorld");
+    assert.strictEqual(lib.validate({ a: "hello world" }, { a: { cap: 1 } })?.data?.a, "Hello World");
+    assert.strictEqual(lib.validate({ a: "42" }, { a: { data_type: "int" } })?.data?.a, 42);
+
+    const uuid = "550e8400-e29b-41d4-a716-446655440000";
+    assert.strictEqual(lib.validate({ a: uuid }, { a: { type: "uuid" } })?.data?.a, uuid);
+    assert.deepStrictEqual(lib.validate({ a: "nope" }, { a: { type: "uuid" } })?.data, { __proto__: null });
+    assert.strictEqual(lib.validate({ a: "a@b.com" }, { a: { type: "email" } })?.data?.a, "a@b.com");
+    assert.strictEqual(lib.validate({ a: lib.jsonToBase64("hello") }, { a: { type: "token" } })?.data?.a, "hello");
+    assert.strictEqual(lib.validate({ a: "!!!" }, { a: { type: "token" } })?.data?.a, "");
+  });
+
+  it("output name matching a bad property is skipped", function () {
+    assert.deepStrictEqual(lib.validate({ a: 1 }, { a: { name: "__proto__" } })?.data, { __proto__: null });
+    assert.strictEqual({}.polluted, undefined);
   });
 
 });
