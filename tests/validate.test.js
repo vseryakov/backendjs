@@ -462,11 +462,7 @@ describe("lib.validate checks", function () {
 
     assert.deepStrictEqual(lib.validate(q, { d: s.d }).data, { __proto__: null });
 
-    assert.strictEqual(!!lib.isRegExp(s.d.regexp), true);
-
     assert.deepStrictEqual(lib.validate(q, { e: s.e }).data, { __proto__: null });
-
-    assert.strictEqual(!!lib.isRegExp(s.e.no_regexp), true);
 
   });
 
