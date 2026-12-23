@@ -44,8 +44,10 @@ describe("lib.validate checks", function () {
             }
         };
 
-
         var q = lib.validate({}, schema, opts);
+        assert.match(q?.err?.message, /email1 is required/);
+
+        q = lib.validate({}, schema);
         assert.match(q?.err?.message, /email1 is required/);
 
         q = lib.validate({ email: "a@a" }, schema, opts);
@@ -161,13 +163,13 @@ describe("lib.validate checks", function () {
     assert.deepStrictEqual(lib.validate(q, s)?.data, { __proto__: null, c: 3 });
   });
 
-  it("supports options.prefix and options.existing", function () {
-    const q = { "p.a": "5" };
+  it("supports options.existing", function () {
+    const q = { "a": "5" };
     const s = { a: { type: "int" }, b: { type: "int" } };
 
-    assert.deepStrictEqual(lib.validate(q, s, { prefix: "p." })?.data, { __proto__: null, a: 5 });
-    assert.deepStrictEqual(lib.validate(q, s, { prefix: "p.", existing: 1 })?.data, { __proto__: null, a: 5 });
-    assert.deepStrictEqual(lib.validate(q, s, { prefix: "p.", existing: 1, defaults: { b: { dflt: 7 } } })?.data, { __proto__: null, a: 5 }); // b not in query => skipped
+    assert.deepStrictEqual(lib.validate(q, s)?.data, { __proto__: null, a: 5 });
+    assert.deepStrictEqual(lib.validate(q, s, { existing: 1 })?.data, { __proto__: null, a: 5 });
+    assert.deepStrictEqual(lib.validate(q, s, { existing: 1, defaults: { b: { dflt: 7 } } })?.data, { __proto__: null, a: 5 }); // b not in query => skipped
   });
 
   it("supports set_null option (direct match and flag match)", function () {
@@ -495,20 +497,6 @@ describe("lib.validate checks", function () {
     assert.strictEqual(lib.validate({ evil: 1 }, s, { strict: 1, errmsg: { unknown: "nope" } })?.err?.message, "nope");
   });
 
-  it("strict with prefix: only prefixed schema keys pass", function () {
-    const s = { a: { type: "int" }, b: { type: "int" } };
-    const opts = { strict: 1, prefix: "p." };
-    assert.deepStrictEqual(lib.validate({ "p.a": "5", "p.b": "6" }, s, opts)?.data, { __proto__: null, a: 5, b: 6 });
-    assert.deepStrictEqual(lib.validate({ "p.a": "5" }, s, opts)?.data, { __proto__: null, a: 5 });
-
-    for (const q of [{ "p.a": 1, "p.evil": 2 }, { "x.a": 1 }, { a: 1 }, { "p.": 1 }, { pa: 1 }]) {
-      const r = lib.validate(q, s, opts);
-      assert.strictEqual(r.err?.code, "unknown", JSON.stringify(q));
-      assert.match(r.err?.message, /^Unknown parameter: /);
-    }
-    assert.strictEqual(lib.validate({ "x.a": 1 }, s, opts)?.err?.message, "Unknown parameter: x.a");
-  });
-
   it("helpers: validNumber, validPositive, validBool, validValue, validFunc", function () {
     assert.strictEqual(lib.validNumber(0, 5), 0);
     assert.strictEqual(lib.validNumber(NaN, 7), 7);
@@ -553,12 +541,12 @@ describe("lib.validate checks", function () {
     assert.deepStrictEqual(lib.validate({ a: "1,2" }, { a: { type: "list", data_type: "int", no_value: [1] } })?.data?.a, [2]);
   });
 
-  it("nested types clear the parent prefix and strict applies to nested fields", function () {
-    const opts = { prefix: "p." };
-    assert.deepStrictEqual(lib.validate({ "p.a": { id: "5" } }, { a: { type: "obj", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
-    assert.deepStrictEqual(lib.validate({ "p.a": { id: "5" } }, { a: { type: "object", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
-    assert.deepStrictEqual(lib.validate({ "p.a": [{ id: "5" }] }, { a: { type: "array", params: { id: { type: "int" } } } }, opts)?.data?.a, [{ __proto__: null, id: 5 }]);
-    assert.deepStrictEqual(lib.validate({ "p.j": JSON.stringify({ id: "5" }) }, { j: { type: "json", params: { id: { type: "int" } } } }, opts)?.data?.j, { __proto__: null, id: 5 });
+  it("nested types and strict applies to nested fields", function () {
+    const opts = {};
+    assert.deepStrictEqual(lib.validate({ "a": { id: "5" } }, { a: { type: "obj", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
+    assert.deepStrictEqual(lib.validate({ "a": { id: "5" } }, { a: { type: "object", params: { id: { type: "int" } } } }, opts)?.data?.a, { __proto__: null, id: 5 });
+    assert.deepStrictEqual(lib.validate({ "a": [{ id: "5" }] }, { a: { type: "array", params: { id: { type: "int" } } } }, opts)?.data?.a, [{ __proto__: null, id: 5 }]);
+    assert.deepStrictEqual(lib.validate({ "j": JSON.stringify({ id: "5" }) }, { j: { type: "json", params: { id: { type: "int" } } } }, opts)?.data?.j, { __proto__: null, id: 5 });
 
     assert.deepStrictEqual(lib.validate({ a: { x: 1 } }, { a: { type: "obj" } })?.data?.a, { x: 1 });
     assert.deepStrictEqual(lib.validate({ a: "abc" }, { a: { type: "obj", params: { id: { type: "int" } } } })?.data, { __proto__: null });
