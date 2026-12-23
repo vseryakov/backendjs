@@ -9,6 +9,7 @@
 
 const { lib, files, logger } = require('backendjs');
 const image = require('backendjs/dist/image')
+const puppeteer = require('puppeteer');
 
 const mod =
 
@@ -37,15 +38,11 @@ module.exports = {
     cookieRx,
 };
 
-var puppeteer;
-
 class Scraper {
     browser;
     context;
 
     async create(options) {
-        if (!puppeteer) puppeteer = lib.tryRequire('puppeteer');
-
         try {
             this.browser = await puppeteer.launch({ dumpio: !!options.debug });
             this.context = await this.browser.createBrowserContext();

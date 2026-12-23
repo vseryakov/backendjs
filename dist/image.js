@@ -10,6 +10,7 @@
 
 const { lib, logger } = require("backendjs");
 const color = require('backendjs/dist/color');
+const sharp = require("sharp");
 
 const image =
 
@@ -38,8 +39,6 @@ module.exports = {
     background: "#FFFFFF",
     transparent: { r: 0, g: 0, b: 0, alpha: 0 },
 };
-
-var sharp;
 
 function setProp(item, name, value)
 {
@@ -162,8 +161,6 @@ image.region = function(item, width, height)
  */
 image.stats = async function(input, region)
 {
-    if (!sharp) sharp = lib.tryRequire('sharp');
-
     logger.debug("stats:", image.name, "start:", region);
 
     if (region?.width > 0 && region?.height > 0) {
@@ -209,8 +206,6 @@ image.stats = async function(input, region)
  */
 image.metadata = async function(input)
 {
-    if (!sharp) sharp = lib.tryRequire('sharp');
-
     const buffer = Buffer.isBuffer(input) ? input : await input.png().toBuffer();
     input = Buffer.isBuffer(input) ? sharp(input) : input;
     return {
@@ -236,8 +231,6 @@ const ops = [
  */
 image.convert = async function(input, item)
 {
-    if (!sharp) sharp = lib.tryRequire('sharp');
-
     const filters = item.filters || [];
 
     // Common shortcuts
@@ -1142,8 +1135,6 @@ image.create = async function(item, bgitem)
     const padding = image.padding(item, _w, _h);
 
     logger.debug("create:", image.name, "start:", item, "C:", width, height, border, padding);
-
-    if (!sharp) sharp = lib.tryRequire('sharp');
 
     var innerImage;
 
