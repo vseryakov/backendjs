@@ -32,7 +32,6 @@ function authorize(context)
         params.code = code;
     }
     if (idp.iss) url.searchParams.set("iss", idp.iss), params.iss = idp.iss;
-    //context.redirect(302, url.toString());
     context.redirect(302, q.redirect_uri, params);
 }
 

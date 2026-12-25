@@ -35,6 +35,7 @@ describe("lib.validate checks", function () {
             json1: { type: "json", params: { id: { type: "int" }, name: {} } },
             min_num: { type: "int", min_num: 10 },
             url: { type: "url", not_empty: 1 },
+            lists: { type: "list", max: 3, max_length: 10 },
         };
         var opts = {
             defaults: {
@@ -151,6 +152,16 @@ describe("lib.validate checks", function () {
 
         q = lib.validate({ unknown: 1 }, schema, { strict: true })
         assert.strictEqual(q?.err?.code, "unknown");
+
+        q = lib.validate({ lists: "1,2,3" }, schema);
+        assert.strictEqual(q.data?.lists?.length, 3);
+
+        q = lib.validate({ lists: "1111,2,3" }, schema);
+        assert.strictEqual(q.data?.lists?.length, 2);
+
+        q = lib.validate({ lists: "11111111111,2,3" }, schema);
+        assert.match(q?.err?.message, /too long/);
+
     });
 
   it("skips undefined schema entries and ignored fields", function () {
