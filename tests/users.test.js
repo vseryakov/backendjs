@@ -5,9 +5,7 @@ const { acheckAccess, astart } = require("./utils");
 const { app, api, lib } = require("../");
 
 const roles = process.env.BKJS_ROLES || "users,sqlite";
-
-const uuid = "00000000000000000000000000000000"
-let authorization = lib.uuid();
+let authorization;
 
 describe('Users middleware tests', async () => {
 
@@ -22,21 +20,22 @@ describe('Users middleware tests', async () => {
         api.app.all("/app/1", (context) => { context.send(200, "app") })
         api.app.all("/admin/1", (context) => { context.send(200, "admin") })
 
-        const { user } = await api.users.aget(uuid);
+        const { user } = await api.users.aget("test");
         if (user) {
-            await api.users.aupdate({ login: user.login, secret: lib.hash(authorization) })
-            authorization = "Bearer p_" + user.login + authorization;
+            const context = {};
+            await api.users.acreateSession(context, user, { nocookie: true, age: 60000 });
+            authorization = "Bearer " + context.session.value;
         }
     });
 
-    await it("token access", async () => {
+    await it("bearer token access", async () => {
 
         const config = [
             { get: "/api/1", status: 401 },
             { get: "/api/1", status: 200, headers: { authorization } },
-            { get: "/profile", status: 401, noredirects: 1, headers: { authorization } },
-            { get: "/admin/1", status: 302, noredirects: 1, headers: { authorization } },
-            { get: "/staff/1", status: 302, noredirects: 1, headers: { authorization } },
+            { get: "/profile", status: 200, noredirects: 1, headers: { authorization } },
+            { get: "/admin/1", status: 403, noredirects: 1, headers: { authorization } },
+            { get: "/staff/1", status: 403, noredirects: 1, headers: { authorization } },
         ];
         const tmp = {};
 

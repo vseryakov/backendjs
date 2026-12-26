@@ -10,8 +10,7 @@ User management is split across three small modules that work together:
 
 Supporting pieces:
 
-- `api.session` — cookie session create / parse / verify, signed (and optionally encrypted) with the user's secret.
-- `api.token` — API bearer-token create / parse, reusing the same users table.
+- `api.session` — cookie/bearer session create / parse / verify, signed (and optionally encrypted) with the user's secret.
 
 Everything has two forms — callback and async (add the `a` prefix). This guide uses the async form.
 
@@ -144,15 +143,12 @@ api.users.cleanup(user);   // safe to send to the browser
 
 ## Shell commands
 
-Users and tokens can be created from the CLI with no application code. Each command exits with the new `id` (or token) on stdout.
+Users can be created from the CLI with no application code. Each command exits with the new `id` on stdout.
 
 ```sh
-# Create a session user, auto-hashes the secret
+# Create a user, auto-hashes the secret
 bksh -user-add login admin secret XXXXX name "Admin" roles admin
 # => '136ea1b9fb1778bd2d37096d'
-
-# Create an API token (bearer), the token string is returned on stdout
-bksh -user-add-token name "API client" flags api -prefix api_
 
 # Look up users
 bksh -user-get id-or-login ...
@@ -208,44 +204,6 @@ This is the browser-facing flow. A session is a cookie signed by the user's secr
 6. Attach `context.user = user`.
 
 A failed lookup or an expired session leaves the client unauthenticated; the guard middleware then either replies `401` or redirects to `login-redirect` (see config).
-
----
-
-## API token authentication
-
-For server-to-server / API access, tokens reuse the same users table — a token *is* a user where `login` holds the public token prefix and `secret` holds the hashed token secret. See `api.token.create` / `api.token.parse`.
-
-A bearer token is sent as:
-
-```
-Authorization: Bearer <prefix><uuid><uuid>
-Authorization: Basic base64(<prefix><uuid><uuid>)
-```
-
-`token.parse` splits at `lastIndexOf("_") + 33` to separate id (public) from secret (private, never exposed). `verifyToken` then:
-
-1. Parses the token. Missing → `401`.
-2. Looks up the user by the public `login` part. Not found → `401`.
-3. Checks `expire_time`.
-4. Compares the stored `secret` (a SHA-256 hash) against `lib.hash(token.secret)` in a timing-safe way.
-5. Attaches `context.user`.
-
-Create a token programmatically:
-
-```js
-const context = new (require("backendjs").api.RequestContext)();
-const session = require("backendjs").api.token.create(context, { prefix: "api_" });
-// session = { type, id: "api_<uuid>", secret: hash(uuid), token: "api_<uuid><uuid>" }
-
-await api.users.aadd({
-     login:  session.id,
-     name:   "API client",
-     roles:  ["api"],
-     secret: session.secret,
-}, { returning: "*", first: 1 });
-
-// Hand `session.token` to the client; it sends it in the Authorization header
-```
 
 ---
 
@@ -328,16 +286,12 @@ api.app.post("/login", body, (context) => {
 
 ### Guard middleware
 
-The guard runs `verifySession` (cookie) or `verifyToken` (bearer) and then `authorize`. On auth failure the cookie guard either **redirects** to `login-redirect` (302) or **replies** with the 401 — configured per deployment.
+The guard runs `verifySession` and then `authorize`. On auth failure the cookie guard either **redirects** to `login-redirect` (302) or **replies** with the 401 — configured per deployment.
 
 ```js
 // Cookie-guarded routes (redirect to login when unauthenticated)
 const { users } = require("backendjs").middleware;
 api.app.use("/portal/*", users);                 // -> users.handle
-
-// Bearer-token-guarded API routes (always 401 on failure)
-api.app.use("/api/*", { handle: users.handleToken });
-```
 
 ### Login
 
@@ -412,8 +366,7 @@ const { users, body } = middleware;
 api.app.post("/login",  body, users.login);
 api.app.post("/logout", users.logout).get("/profile", users.profile);
 
-api.app.use("/api/*",  users);                       // cookie guard
-api.app.all("/api/*",  body, { handle: users.handleToken });  // token guard
+api.app.use("/api/*",  users);                       // session guard
 ```
 
 **Global config** — let `configureMiddleware` wire the routes from config. The `#priority` prefix orders the guard before your application handlers:
@@ -421,7 +374,6 @@ api.app.all("/api/*",  body, { handle: users.handleToken });  // token guard
 | Parameter | Description |
 |-----------|-------------|
 | `middleware-users-enable` | Comma-list of paths guarded by the **cookie** session guard (e.g. `/app/*, /admin/*`). |
-| `middleware-users-enable-token` | Comma-list of paths guarded by the **token** guard (e.g. `/api/*`). |
 | `middleware-users-login-path` | Path for the login handler (`POST`). |
 | `middleware-users-logout-path` | Path for the logout handler (`POST`). |
 | `middleware-users-profile-path` | Path for the profile handler (`GET`). |
@@ -429,7 +381,7 @@ api.app.all("/api/*",  body, { handle: users.handleToken });  // token guard
 | `middleware-users-priority` | Sort priority (`#NUM`) for the guard routes. |
 | `middleware-users-err-<case>` | Override any error message, e.g. `middleware-users-err-deny`. |
 
-`enable`/`enable-token` paths are mounted under the same priority as the login/logout/profile routes so the guard always runs first.
+`enable` paths are mounted under the same priority as the login/logout/profile routes so the guard always runs first.
 
 ---
 
@@ -450,19 +402,23 @@ Pair login with `middleware-validate` to enforce that credentials are well-forme
 
 ## A complete configuration
 
-This matches the `users` role in `tests/bkjs.conf` — a working example with cookie and token guards plus ACLs.
+This matches the `users` role in `tests/bkjs.conf` — a working example with cookie guards plus ACLs.
 
 ```
 api-users-table = bk_user
 
 middleware-body-enable = true
 
-# Cookie-guarded areas
-middleware-users-enable         = /app/*, /admin/*, /staff/*
+# Any sessions guarded areas
+middleware-users-enable-cookie         = /app/*
+
 middleware-users-login-path     = /login
 middleware-users-logout-path    = /logout
 middleware-users-profile-path   = /profile
 middleware-users-login-redirect = /login.html
+
+# Cookie-guarded areas
+middleware-users-enable-cookie         = /admin/*, /staff/*
 
 # Public endpoints
 api-acl-add-*-* = /app,/profile,/logout
@@ -480,7 +436,13 @@ api-acl-add-*-api = /api/*
 api-acl-allow-api = api
 ```
 
-Result: `/app/*`, `/admin/*`, `/staff/*` require a logged-in session; `/admin/*` additionally needs the `admin` role and `/staff/*` needs `staff`. `/api/*` requires a valid bearer token held by a user with the `api` role. Unauthenticated cookie requests to a guarded path are redirected to `/login.html`.
+Result: `/app/*` requires any session,
+`/admin/*`, `/staff/*` require a logged-in session;
+`/admin/*` additionally needs the `admin` role and `/staff/*` needs `staff`.
+`/api/*` requires a valid bearer token held by a user with the `api` role.
+
+Unauthenticated cookie requests to a guarded path are redirected to `/login.html`,
+unauthenticated bearer token reauests just return 401 error.
 
 ---
 
