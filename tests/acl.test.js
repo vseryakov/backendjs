@@ -7,12 +7,17 @@ describe("ACL tests", () => {
 
     var argv = [
         "-api-acl-allow-admin", "auth, admin, manager, -userallow, -manageronly",
-        "-api-acl-allow-manager", "manager, user, -useronly, -billing",
+        "-api-acl-allow-manager", "user, -useronly, -billing",
         "-api-acl-allow-user", "user, userallow, useronly",
-        "-api-acl-allow-billing", "billing, manager",
+        "-api-acl-allow-billing", "billing",
+
+        "-api-acl-group-managers", "admin, manager, billing",
+        "-api-acl-allow-managers", "manager",
 
         "-api-acl-deny-manager", "useronly",
-        "-api-acl-deny-user", "userdeny",
+
+        "-api-acl-group-users", "user",
+        "-api-acl-deny-users", "userdeny",
 
         "-api-acl-add-get-*", "/auth",
 
