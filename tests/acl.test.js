@@ -3,7 +3,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { api, app, logger, lib } = require("../");
 
-describe("ACL tests", () => {
+describe("ACL tests", async () => {
 
     var argv = [
         "-api-acl-allow-admin", "auth, admin, manager, -userallow, -manageronly",
@@ -36,7 +36,7 @@ describe("ACL tests", () => {
         { status: 403, path: "/system", roles: "admin" },
 
         { status: 403, path: "/auth", method: "POST" },
-        { status: 403, path: "/auth", method: "DLEETE" },
+        { status: 403, path: "/auth", method: "DELETE" },
         { status: 200, path: "/auth" },
         { status: 200, path: "/auth", roles: "admin" },
         { status: 200, path: "/auth", roles: "user" },
@@ -81,22 +81,27 @@ describe("ACL tests", () => {
     app.parseArgs(argv);
     const context = { user: {} };
 
-    it("checks all acls", (t, callback) => {
+    await it("checks all acls", () => {
 
-        for (const check of checks) {
-            context.method = check.method || "GET";
-            context.user.id = check.roles || "anon";
-            context.user.roles = lib.split(check.roles);
-            context.path = check.path;
-            logger.debug("checking:", api.acl.name, check);
-            const err = api.users.authorize(context);
-            logger.debug("checked:", api.acl.name, err);
-            assert.ok((err?.status || 200) === check.status, lib.inspect({ check, err, user: context.user }));
-            if (err && check.code !== undefined) {
-                assert.ok((err.code || "") === check.code, lib.inspect({ check, err }));
+        const started = Date.now();
+        const runs = lib.toNumber(process.env.BENCH_ACLS);
+
+        for (let i = 0; i <= runs; i++) {
+            for (const check of checks) {
+                context.method = check.method || "GET";
+                context.user.id = check.roles || "anon";
+                context.user.roles = lib.split(check.roles);
+                context.path = check.path;
+                logger.debug("checking:", api.acl.name, check);
+                const err = api.users.authorize(context);
+                logger.debug("checked:", api.acl.name, err);
+                assert.ok((err?.status || 200) === check.status, lib.inspect({ check, err, user: context.user }));
+                if (err && check.code !== undefined) {
+                    assert.ok((err.code || "") === check.code, lib.inspect({ check, err }));
+                }
             }
         }
-        callback();
-    });
 
+        if (runs) console.log("elapsed:", Date.now() - started, "ms");
+    });
 });
