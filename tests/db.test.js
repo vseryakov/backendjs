@@ -68,6 +68,8 @@ const tables = {
             validate: { max: 32, trunc: 1 },
             convert: { strip: lib.rxSpecial }
         },
+        hash: { convert: { hash: "" } },
+        hashes: { type: "list", convert: { hash: "", encode: "hex" } },
     },
 };
 
@@ -80,6 +82,7 @@ var tags = ["tag1", "tag2", "tag3"];
 var list = ["a", "b", "c"];
 var bignum = 1000000000;
 var name = "test name";
+var hashes = ["test hash", lib.uuid()];
 var row = {
     id: id1,
     name,
@@ -92,6 +95,8 @@ var row = {
     weights: [1,2,"3",4,"5"],
     nospecial: "[plain, text!]###########################",
     bignum,
+    hash: hashes[0],
+    hashes,
 }
 var pool, config;
 
@@ -290,7 +295,7 @@ describe("DB tests", async () => {
         let rc = await db.aincr("bk_test1", { id: id1, key1, key2, counter: 3, dflt_$not_exists: 1 });
         assert.strictEqual(rc?.err, null);
 
-        rc = await db.aincr("bk_test1", { id: id2, key1, key2, counter: 1 });
+        rc = await db.aincr("bk_test1", { id: id2, key1, key2, counter: 1, hash: hashes[1] });
         assert.strictEqual(rc?.err, null);
 
         rc = await db.aincr("bk_test1", { id: id3, key1, key2, counter: 2 });
@@ -330,9 +335,13 @@ describe("DB tests", async () => {
         assert.strictEqual(rc?.data?.bignum, row.bignum);
         assert.strictEqual(rc?.data?.dflt, "dflt");
 
+        assert.strictEqual(rc?.data?.hash, lib.hash(hashes[0]));
+        assert.deepStrictEqual(rc?.data?.hashes, [lib.hash(hashes[0], "", "hex"), lib.hash(hashes[1], "", "hex")]);
+
         rc = await db.aget("bk_test1", { id: id2, key1, key2 });
         assert.strictEqual(rc?.data?.id, id2);
         assert.deepStrictEqual(rc?.data?.counter, 1)
+        assert.strictEqual(rc?.data?.hash, lib.hash(hashes[1]));
 
         rc = await db.aget("bk_test1", { id: id3, key1, key2 });
         assert.strictEqual(rc?.data?.id, id3);
