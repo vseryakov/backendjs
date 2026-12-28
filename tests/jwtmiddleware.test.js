@@ -209,7 +209,7 @@ describe("JWT with users middleware tests", () => {
         }
 
         api.acl.router.add("*", "/jwt/*", "*");
-        api.app.use("/jwt/*", jwt, { handle: users.handle, sessionType: "jwt" });
+        api.app.use("/jwt/*", jwt, { handle: users.handle, sessionType: ["jwt"] });
         api.app.all("/jwt/1", (context) => { context.json({ login: context.user?.login, type: context.session?.type }) });
 
         const exp = context.session.exp;

@@ -431,15 +431,16 @@ api-acl-add-*-staff = /staff/*
 api-acl-allow-staff = staff
 
 # Token-guarded API area: only the "api" role may use bearer tokens
-middleware-users-enable-token = /api/*
+middleware-users-enable-bearer = /api/*
 api-acl-add-*-api = /api/*
 api-acl-allow-api = api
 ```
 
-Result: `/app/*` requires any session,
-`/admin/*`, `/staff/*` require a logged-in session;
-`/admin/*` additionally needs the `admin` role and `/staff/*` needs `staff`.
-`/api/*` requires a valid bearer token held by a user with the `api` role.
+Result:
+- `/app/*` requires any session.
+- `/admin/*`, `/staff/*` require a logged-in browser session.
+- `/admin/*` additionally needs the `admin` role and `/staff/*` needs `staff`.
+- `/api/*` requires a valid bearer token held by a user with the `api` role.
 
 Unauthenticated cookie requests to a guarded path are redirected to `/login.html`,
 unauthenticated bearer token reauests just return 401 error.
@@ -480,7 +481,7 @@ Lookups by `id` already request `cacheKeyName: "id"`, so id-based session verifi
 - `aupdate({ login, ... })` → update by login
 - `adel(query|id|login)` → delete
 - `acheckSecret({ login|id, secret })` → `{ err, user }`
-- `verifySession(context, cb)` / `verifyToken(context, cb)` → attach `context.user`
+- `verifySession(context, cb)` → attach `context.user`
 - `cleanup(user)` → strip private fields for API responses
 
 **Passwords / tokens (`lib`, `api.token`)**
@@ -494,11 +495,10 @@ Lookups by `id` already request `cacheKeyName: "id"`, so id-based session verifi
 - `login(context, cb)` / `alogin(context)` → full auth, enforces MFA, returns `{ err, user }`
 
 **Middleware (`middleware.users`)**
-- `handle(context, next)` — cookie session guard (redirect or 401)
-- `handleToken(context, next)` — bearer token guard (401)
+- `handle(context, next)` — cookie/bearer token session guard (redirect or 401)
 - `login` / `logout` / `profile` — ready-to-mount route handlers
 
 **Shell**
 - `bksh -user-add login L secret S [name N] [roles R]`
-- `bksh -user-add-token [name N] flags FLAGS [-prefix P]`
+- `bksh -user-session [-age MS] login ....`
 - `bksh -user-update / -user-del / -user-get / -user-secret / -user-send-mfa`
