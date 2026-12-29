@@ -409,12 +409,12 @@ describe("DB tests", async () => {
         rc = await db.aselect("bk_test1", { id: id3, $and: { key1: key2, key2: key3 } });
         assert.strictEqual(rc?.data?.length, 1);
 
-        rc = await db.aselect("bk_test1", { id: id3, not: { key2: key3 } });
+        rc = await db.aselect("bk_test1", { id: id3, $not: { key2: key3 } });
         assert.strictEqual(rc?.data?.length, 3);
 
         if (db.pools[db.pool].config?.sql) {
 
-            const rc = await db.aselect("bk_test1", { id: id3, key1, $join: { id: "bk_test1.t1.id", "t1.key1": key1 } }, { alias: true });
+            const rc = await db.aselect("bk_test1", { $join: { id: "bk_test1.t1.id", "t1.key1": key1 }, id: id3, key1 });
             assert.strictEqual(rc?.data?.length, 4);
         }
 
