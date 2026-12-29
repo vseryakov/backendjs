@@ -61,6 +61,7 @@ export interface DbRequestOptions {
     start?: string | number | Record<string, any>;
     page?: number;
     count?: number;
+    alias?: boolean | string;
     first?: boolean;
     last?: boolean;
     join?: string;

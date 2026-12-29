@@ -77,7 +77,7 @@ var id1 = "10000000000000000000000000000000"
 var id2 = "20000000000000000000000000000000"
 var id3 = "30000000000000000000000000000000";
 var id4 = "40000000000000000000000000000000";
-var key1 = "abc", key2 = 999, key = key1 + "|" + key2;
+var key1 = "abc", key2 = 999, key3 = "123", key = key1 + "|" + key2;
 var tags = ["tag1", "tag2", "tag3"];
 var list = ["a", "b", "c"];
 var bignum = 1000000000;
@@ -282,6 +282,11 @@ describe("DB tests", async () => {
                 op: "add",
                 query: Object.assign({}, row, { id: id3, key1: key2, key2, tags: tags.slice(0, 1), dflt: null, counter: 0 }),
             },
+            {
+                table: "bk_test1",
+                op: "add",
+                query: Object.assign({}, row, { id: id3, key1: key2, key2: key3 }),
+            },
         ]
         const rc = await db.atransaction(bulk);
         assert.ok(!rc?.err);
@@ -336,7 +341,7 @@ describe("DB tests", async () => {
         assert.strictEqual(rc?.data?.dflt, "dflt");
 
         assert.strictEqual(rc?.data?.hash, lib.hash(hashes[0]));
-        assert.deepStrictEqual(rc?.data?.hashes, [lib.hash(hashes[0], "", "hex"), lib.hash(hashes[1], "", "hex")]);
+        assert.deepStrictEqual(rc?.data?.hashes?.sort(), [lib.hash(hashes[0], "", "hex"), lib.hash(hashes[1], "", "hex")].sort());
 
         rc = await db.aget("bk_test1", { id: id2, key1, key2 });
         assert.strictEqual(rc?.data?.id, id2);
@@ -387,44 +392,60 @@ describe("DB tests", async () => {
         const list = [];
 
         await db.ascan("bk_test1", { id: id3 }, { count: 1, sync: true }, rows => { list.push(...rows) });
-        assert.strictEqual(list.length, 3);
+        assert.strictEqual(list.length, 4);
 
         await db.ascan("bk_test1", { id: id1 }, { }, (row, next) => {
             list.push(row);
             next();
         });
-        assert.strictEqual(list.length, 4);
+        assert.strictEqual(list.length, 5);
+    });
+
+    await it("db expr with meta", async() => {
+
+        let rc = await db.aselect("bk_test1", { id: id3, $or: { key2: key1, key2_$: key3 } });
+        assert.strictEqual(rc?.data?.length, 2);
+
+        rc = await db.aselect("bk_test1", { id: id3, $and: { key1: key2, key2: key3 } });
+        assert.strictEqual(rc?.data?.length, 1);
+
+        rc = await db.aselect("bk_test1", { id: id3, not: { key2: key3 } });
+        assert.strictEqual(rc?.data?.length, 3);
+
+        if (db.pools[db.pool].config?.sql) {
+
+            const rc = await db.aselect("bk_test1", { id: id3, key1, $join: { id: "bk_test1.t1.id", "t1.key1": key1 } }, { alias: true });
+            assert.strictEqual(rc?.data?.length, 4);
+        }
+
     });
 
     await it("db expr in", async() => {
 
-        let rc = await db.aselect("bk_test1", { id: id3, $or: { key1, key1_$: String(key2) } });
-        assert.strictEqual(rc?.data?.length, 3);
-
-        rc = await db.aselect("bk_test1", { id: id3, key1_$in: [key1, String(key2), "null"] });
-        assert.strictEqual(rc?.data?.length, 3);
+        let rc = await db.aselect("bk_test1", { id: id3, key1_$in: [key1, String(key2), "null"] });
+        assert.strictEqual(rc?.data?.length, 4);
 
         rc = await db.aselect("bk_test1", { id: id3, key1: [key1, String(key2)] }, { ops: { key1: "in" } });
-        assert.strictEqual(rc?.data?.length, 3);
+        assert.strictEqual(rc?.data?.length, 4);
 
         rc = await db.aselect("bk_test1", { id: id3, key1_$not_in: [key1] });
-        assert.strictEqual(rc?.data?.length, 1);
+        assert.strictEqual(rc?.data?.length, 2);
 
-        rc = await db.aselect("bk_test1", { id: id3, key1_$not_in: [key1] });
-        assert.strictEqual(rc?.data?.length, 1);
+        rc = await db.aselect("bk_test1", { id: id3, key1_$not_in: [String(key2)] });
+        assert.strictEqual(rc?.data?.length, 2);
 
     });
 
     await it("db expr contains in list", async() => {
 
         let rc = await db.aselect("bk_test1", { id: id3, tags_$contains: tags.slice(0, 1) });
-        assert.strictEqual(rc?.data?.length, 2);
+        assert.strictEqual(rc?.data?.length, 3);
 
         rc = await db.aselect("bk_test1", { id: id3, tags_$not_contains: [tags[0]] });
         assert.strictEqual(rc?.data?.length, 1);
 
         rc = await db.aselect("bk_test1", { id: id3, tags_$all_in: [tags[0], tags[1]] });
-        assert.strictEqual(rc?.data?.length, 1);
+        assert.strictEqual(rc?.data?.length, 2);
 
     });
 
@@ -439,7 +460,7 @@ describe("DB tests", async () => {
         assert.strictEqual(rc?.data?.length, 1);
 
         rc = await db.aselect("bk_test1", { id: id3, counter: [0,2] }, { ops: { counter: 'between' } })
-        assert.strictEqual(rc?.data?.length, 2);
+        assert.strictEqual(rc?.data?.length, 3);
 
         rc = await db.aselect("bk_test1", { id: id3, counter_$not_between: [-1,1] })
         assert.strictEqual(rc?.data?.length, 2);
@@ -463,10 +484,10 @@ describe("DB tests", async () => {
         assert.strictEqual(rc?.data?.length, 2);
 
         rc = await db.aselect("bk_test1", { id: id3, dflt_$not_null: "" });
-        assert.strictEqual(rc?.data?.length, 1);
+        assert.strictEqual(rc?.data?.length, 2);
 
         rc = await db.aselect("bk_test1", { id: id3, dflt_$ne: null });
-        assert.strictEqual(rc?.data?.length, 1);
+        assert.strictEqual(rc?.data?.length, 2);
 
     });
 
