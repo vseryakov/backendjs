@@ -23,7 +23,7 @@ function authorization(verifier = randomBytes(32).toString("base64url"))
 {
     return {
         client_id: CLIENT_ID,
-        redirect_uri: oauth2.redirectUri,
+        redirect_uri: oauth2.redirect.href,
         response_type: "code",
         state: lib.random(),
         scope: "openid profile email",
@@ -50,13 +50,13 @@ async function grant(params = {})
     const location = new URL(resheaders.location);
     const code = location.searchParams.get("code");
     assert.ok(code);
-    assert.equal(location.origin + location.pathname, oauth2.redirectUri);
+    assert.equal(location.origin + location.pathname, oauth2.redirect.href);
     assert.equal(location.searchParams.get("state"), request.state);
     assert.equal(location.searchParams.get("iss"), oauth2.issuer.href);
     return {
         grant_type: "authorization_code",
         code,
-        redirect_uri: oauth2.redirectUri,
+        redirect_uri: oauth2.redirect.href,
         client_id: CLIENT_ID,
         code_verifier: verifier
     };
@@ -82,7 +82,7 @@ function checkRedirect(response, error, state)
 {
     assert.ok([302, 303].includes(response.status), `wrong status, must be 302,303 got ${response.status}`);
     const location = new URL(response.resheaders.location);
-    assert.equal(location.origin + location.pathname, oauth2.redirectUri);
+    assert.equal(location.origin + location.pathname, oauth2.redirect.href);
     assert.equal(location.searchParams.get("error"), error);
     assert.equal(location.searchParams.get("code"), null);
     assert.equal(location.searchParams.get("iss"), oauth2.issuer.href);
@@ -120,7 +120,7 @@ describe("oauth2 middleware tests", () => {
 
         await astart({ api: 1, roles });
 
-        await db.aupdate("bk_user", { login: CLIENT_ID, oauth2_secret: CLIENT_SECRETS.map(x => lib.hash(x)) });
+        await db.aupdate("bk_user", { login: CLIENT_ID, oauth2_secret: CLIENT_SECRETS });
     });
 
     after(async () => {
@@ -298,7 +298,7 @@ describe("oauth2 middleware tests", () => {
         const res = await fetch("/oauth2/authorize?" + new URLSearchParams(authorization(verifier)), { headers: { cookie } });
         assert.equal(res.status, 302);
         const code = new URL(res.resheaders.location).searchParams.get("code");
-        const { status, obj } = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: oauth2.redirectUri,
+        const { status, obj } = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: oauth2.redirect.href,
             client_id: CLIENT_ID, code_verifier: verifier });
         assert.equal(status, 200);
         assert.equal((await userinfoRequest(obj.access_token)).status, 200);
@@ -382,7 +382,7 @@ describe("oauth2 middleware tests", () => {
         const verifier = randomBytes(32).toString("base64url");
         const res = await fetch("/oauth2/authorize?" + new URLSearchParams(authorization(verifier)), { headers: { cookie } });
         const code = new URL(res.resheaders.location).searchParams.get("code");
-        const { obj } = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: oauth2.redirectUri,
+        const { obj } = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: oauth2.redirect.href,
             client_id: CLIENT_ID, code_verifier: verifier });
         assert.ok(obj.refresh_token);
         assert.equal((await fetch("/oauth2/logout", { method: "POST", headers: { cookie } })).status, 200);
@@ -408,7 +408,7 @@ describe("oauth2 middleware tests", () => {
     });
 
     it("token endpoint rejects invalid code", async () => {
-        checkError(await tokenRequest({ grant_type: "authorization_code", code: "invalid-code", redirect_uri: oauth2.redirectUri,
+        checkError(await tokenRequest({ grant_type: "authorization_code", code: "invalid-code", redirect_uri: oauth2.redirect.href,
                                     client_id: CLIENT_ID }), 400, "invalid_grant");
     });
 
@@ -429,7 +429,7 @@ describe("oauth2 middleware tests", () => {
     }
 
     for (const [name, params] of [
-        ["mismatched redirect URI", { redirect_uri: oauth2.redirectUri + "/other" }],
+        ["mismatched redirect URI", { redirect_uri: oauth2.redirect.href + "/other" }],
         ["missing redirect URI", { redirect_uri: "" }],
         ["wrong code_verifier", { code_verifier: randomBytes(32).toString("base64url") }],
         ["missing code_verifier", { code_verifier: "" }],
@@ -469,7 +469,7 @@ describe("oauth2 middleware tests", () => {
         const code = new URL(resheaders.location).searchParams.get("code");
         const tokens = await fetch("/oauth2/token", {
             method: "POST",
-            body: { grant_type: "authorization_code", code, redirect_uri: oauth2.redirectUri,
+            body: { grant_type: "authorization_code", code, redirect_uri: oauth2.redirect.href,
                     client_id: CLIENT_ID, code_verifier: verifier },
         });
         assert.equal(tokens.status, 200);
