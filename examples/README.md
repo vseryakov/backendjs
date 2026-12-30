@@ -3,6 +3,7 @@
 
 - [CRUD app with Alpine.js to manage config database](/examples/config)
 - [Contacts Example](/examples/contacts)
+- [Chats Example](/examples/chats)
 - [File Manager](/examples/filemanager)
 - [Kanban Board](/examples/kanban)
 - [Poster Composer](/examples/poster)

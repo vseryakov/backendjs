@@ -13,33 +13,33 @@ module.exports = {
     tables: {
         users: {
             id: { primary: 1 },
-            name: { not_null: 1 },
+            name: { not_null: true },
         },
 
         boards: {
             id: { primary: 1 },
-            title: { not_null: 1 },
-            description: { not_null: 1 },
-            created_at: { type: "bigint", not_null: 1 },
+            title: { not_null: true },
+            description: { not_null: true },
+            created_at: { type: "bigint", not_null: true },
         },
 
         lists: {
             id: { primary: 1 },
-            board_id: { not_null: 1, foreign: { table: "boards", name: "id", ondelete: "cascade" } },
-            title: { not_null: 1 },
-            position: { type: "int", not_null: 1 },
-            created_at: { type: "bigint", not_null: 1 },
+            board_id: { not_null: true, foreign: { table: "boards", name: "id", ondelete: "cascade" } },
+            title: { not_null: true },
+            position: { type: "int", not_null: true },
+            created_at: { type: "bigint", not_null: true },
         },
 
         cards: {
             id: { primary: 1 },
-            list_id: { not_null: 1, foreign: { table: "lists", name: "id", ondelete: "cascade" } },
-            title: { not_null: 1 },
+            list_id: { not_null: true, foreign: { table: "lists", name: "id", ondelete: "cascade" } },
+            title: { not_null: true },
             description: {},
             assignee_id: { foreign: { table: "users", name: "id", ondelete: "cascade" } },
-            position: { type: "int", not_null: 1 },
+            position: { type: "int", not_null: true },
             completed: { type: "int", value: false },
-            created_at: { type: "bigint", not_null: 1 },
+            created_at: { type: "bigint", not_null: true },
         },
 
         card_tags: {
@@ -49,17 +49,17 @@ module.exports = {
 
         comments: {
             id: { primary: 1 },
-            card_id: { not_null: 1, foreign: { table: "cards", name: "id", ondelete: "cascade" } },
-            user_id: { not_null: 1, foreign: { table: "users", name: "id", ondelete: "cascade" } },
-            text: { not_null: 1 },
-            created_at: { type: "bigint", not_null: 1 },
+            card_id: { not_null: true, foreign: { table: "cards", name: "id", ondelete: "cascade" } },
+            user_id: { not_null: true, foreign: { table: "users", name: "id", ondelete: "cascade" } },
+            text: { not_null: true },
+            created_at: { type: "bigint", not_null: true },
         },
 
         tags: {
             id: { primary: 1 },
-            name: { not_null: 1 },
-            color: { not_null: 1 },
-            created_at: { type: "bigint", not_null: 1 },
+            name: { not_null: true },
+            color: { not_null: true },
+            created_at: { type: "bigint", not_null: true },
         },
     },
 

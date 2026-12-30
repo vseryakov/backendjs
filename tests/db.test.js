@@ -414,7 +414,7 @@ describe("DB tests", async () => {
 
         if (db.pools[db.pool].config?.sql) {
 
-            const rc = await db.aselect("bk_test1", { $join: { id: "bk_test1.t1.id", "t1.key1": key1 }, id: id3, key1 });
+            const rc = await db.aselect("bk_test1", { id: id3, $join: { id: "bk_test1.t1.id", "t1.key1": key1 }, key1 });
             assert.strictEqual(rc?.data?.length, 4);
         }
 
