@@ -403,18 +403,21 @@ describe("DB tests", async () => {
 
     await it("db expr with meta", async() => {
 
-        let rc = await db.aselect("bk_test1", { id: id3, $or: { key2: key1, key2_$: key3 } });
+        let rc = await db.aselect("bk_test1", { id: id3, $OR: { key2: key1, key2_$: key3 } });
         assert.strictEqual(rc?.data?.length, 2);
 
-        rc = await db.aselect("bk_test1", { id: id3, $and: { key1: key2, key2: key3 } });
+        rc = await db.aselect("bk_test1", { id: id3, $AND: { key1: key2, key2: key3 } });
         assert.strictEqual(rc?.data?.length, 1);
 
-        rc = await db.aselect("bk_test1", { id: id3, $not: { key2: key3 } });
+        rc = await db.aselect("bk_test1", { id: id3, $NOT: { key2: key3 } });
         assert.strictEqual(rc?.data?.length, 3);
 
         if (db.pools[db.pool].config?.sql) {
 
-            const rc = await db.aselect("bk_test1", { id: id3, $join: { id: "bk_test1.t1.id", "t1.key1": key1 }, key1 });
+            rc = await db.aselect("bk_test1", { id: id3, $JOIN: { id: "bk_test1.t1.id", "t1.key2": key3 }, key1 });
+            assert.strictEqual(rc?.data?.length, 2);
+
+            rc = await db.aselect("bk_test1", { id: id3, $JOIN_LEFT_OUTER: { id: "bk_test1.t1.id", "t1.key1": key1 }, key1 });
             assert.strictEqual(rc?.data?.length, 4);
         }
 

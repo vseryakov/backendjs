@@ -1,10 +1,10 @@
 # Using the Database Layer
 
-The `db` module works the same way across SQLite, PostgreSQL, DynamoDB, Elasticsearch, and Rqlite.
+SQLite, PostgreSQL, DynamoDB, Elasticsearch, and Rqlite share the same `db` API, but not every backend supports every query.
 
 Multiple databases can be used at the same time in the application, all using the same DB layer.
 
-Pick your backend with an environment variable, bkjs.conf defines these sextions for each database:
+If your `bkjs.conf` defines these roles, select a backend with `BKJS_ROLES`:
 
 ```bash
 BKJS_ROLES=sqlite       # default
@@ -22,7 +22,7 @@ db.get("users", { id: 123 }, (err, data, info) => { ... });
 const { err, data, info } = await db.aget("users", { id: 123 });
 ```
 
-This guide uses the async form.
+The async form returns database errors in `err`. Check `err` before using `data`; a failed lookup is not the same as a missing row.
 
 ---
 
@@ -185,8 +185,7 @@ If you need full text capability for example just use a different DB pool:
 
 ```js
 const { data } = await db.aselect("users", { role: "admin" }, { pool: "elasticsearch" });
-
-````
+```
 
 ---
 
@@ -274,6 +273,35 @@ const { data } = await db.aselect("users", {
     $or: { id: 1, id_$: 2, id_$$: 3 }  // use _$ _$$ for duplicates
 });
 ```
+
+---
+
+## Join tables (SQL pools only)
+
+Suppose `orders` has `buyer_id` and `seller_id`, both referring to `users.id`. Put the column match first in `$JOIN`. Other conditions inside it become part of `ON`; conditions outside it go in `WHERE`.
+
+```js
+// JOIN users ON orders.buyer_id = users.id AND users.role = 'admin'
+await db.aselect("orders", {
+    $JOIN: { buyer_id: "users.id", "users.role": "admin" }
+}, { select: "orders.id,users.email" });
+
+// Join users twice: table.alias.column names each copy.
+await db.aselect("orders", {
+    $JOIN:  { buyer_id: "users.buyer.id" },
+    $$JOIN: { seller_id: "users.seller.id", "seller.role": "admin" }
+}, { select: "orders.id,buyer.email,seller.name" });
+```
+
+Both tables must be described to `db` and available in the same pool. `$JOIN` is an inner join: an order is returned only if each join finds a match. It does not enforce a relationship on writes. To declare a SQL foreign key, define the column as `buyer_id: { type: "uuid", foreign: { table: "users", name: "id" } }` when creating `orders`.
+
+To use LEFT OUTER join just add it to the `$JOIN` operator:
+
+```js
+await db.aselect("orders", {
+    type: "",
+    $JOIN_LEFT_OUTER: { buyer_id: "users.id", "users.role": "admin" }
+});
 
 ---
 
@@ -480,12 +508,12 @@ const safeUser = db.cleanupResult("users", user, {
 
 ## Raw SQL
 
-When you need it (SQL backends only):
+Use `asql` for a `LEFT JOIN` (to keep unmatched rows) or for aggregates such as `GROUP BY`. Use the target pool's SQL syntax and pass values separately rather than inserting them into the SQL string. For example, on PostgreSQL:
 
 ```js
 const { data } = await db.asql(
-    "SELECT * FROM users WHERE email LIKE $1 AND created_at > $2",
-    ["%@gmail.com", "2024-01-01"]
+    "SELECT role, COUNT(*) AS total FROM users WHERE ctime >= $1 GROUP BY role",
+    [Date.now() - 86400000], { pool: "pg" }
 );
 ```
 
