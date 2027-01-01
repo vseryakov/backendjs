@@ -299,9 +299,10 @@ To use LEFT OUTER join just add it to the `$JOIN` operator:
 
 ```js
 await db.aselect("orders", {
-    type: "",
+    status: "pending",
     $JOIN_LEFT_OUTER: { buyer_id: "users.id", "users.role": "admin" }
 });
+```
 
 ---
 

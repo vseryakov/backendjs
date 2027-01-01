@@ -124,7 +124,7 @@ describe("DB tests", async () => {
         await astop();
     });
 
-    await it("db drop", async() => {
+    await it("db schema drop", async() => {
 
         db.skip = { drop: /./ };
 
@@ -145,14 +145,14 @@ describe("DB tests", async () => {
 
     });
 
-    await it("db create", async() => {
+    await it("db schema create", async() => {
 
         const { err, created } = await db.acreateTables({ pools: [db.pool] });
         assert.ok(!err);
         assert.deepStrictEqual(created, Object.keys(tables));
     });
 
-    await it("db migrate", async() => {
+    await it("db schema migrate", async() => {
 
         db.tables.bk_test1.bignum = {
             type: "bigint",
@@ -297,11 +297,13 @@ describe("DB tests", async () => {
 
     await it("db update", async() => {
 
-        let rc = await db.aincr("bk_test1", { id: id1, key1, key2, counter: 3, dflt_$not_exists: 1 });
+        let rc = await db.aincr("bk_test1", { id: id1, key1, key2, counter: 3, dflt_$not_exists: 1, tags });
         assert.strictEqual(rc?.err, null);
+        assert.strictEqual(rc?.info?.affected_rows, 1);
 
         rc = await db.aincr("bk_test1", { id: id2, key1, key2, counter: 1, hash: hashes[1] });
         assert.strictEqual(rc?.err, null);
+        assert.strictEqual(rc?.info?.affected_rows, 1);
 
         rc = await db.aincr("bk_test1", { id: id3, key1, key2, counter: 2 });
         assert.strictEqual(rc?.err, null);
@@ -316,10 +318,12 @@ describe("DB tests", async () => {
 
         rc = await db.aupdate("bk_test1", { id: id1, key1, key2, tags_$add: ["tag5","tag6"] }, { returning: "*", first: true });
         assert.strictEqual(rc?.err, null);
+        assert.strictEqual(rc?.info?.affected_rows, 1);
         assert.deepStrictEqual(rc?.data?.tags, [...tags, "tag5", "tag6"]);
 
-        rc = await db.aupdate("bk_test1", { id: id1, key1, key2, tags_$del: ["tag6"] });
+        rc = await db.aupdate("bk_test1", { id: id1, key1, key2, tags_$del: ["tag6", "tag0"] });
         assert.strictEqual(rc?.err, null);
+        assert.strictEqual(rc?.info?.affected_rows, 1);
     });
 
     await it("db get", async() => {
@@ -401,7 +405,7 @@ describe("DB tests", async () => {
         assert.strictEqual(list.length, 5);
     });
 
-    await it("db expr with meta", async() => {
+    await it("db expr with $ops", async() => {
 
         let rc = await db.aselect("bk_test1", { id: id3, $OR: { key2: key1, key2_$: key3 } });
         assert.strictEqual(rc?.data?.length, 2);
@@ -411,15 +415,21 @@ describe("DB tests", async () => {
 
         rc = await db.aselect("bk_test1", { id: id3, $NOT: { key2: key3 } });
         assert.strictEqual(rc?.data?.length, 3);
+    });
 
-        if (db.pools[db.pool].config?.sql) {
+    await it("db expr with join", async() => {
 
-            rc = await db.aselect("bk_test1", { id: id3, $JOIN: { id: "bk_test1.t1.id", "t1.key2": key3 }, key1 });
-            assert.strictEqual(rc?.data?.length, 2);
+        if (!db.pools[db.pool].config?.sql) return;
 
-            rc = await db.aselect("bk_test1", { id: id3, $JOIN_LEFT_OUTER: { id: "bk_test1.t1.id", "t1.key1": key1 }, key1 });
-            assert.strictEqual(rc?.data?.length, 4);
-        }
+        let rc = await db.aselect("bk_test1", { id: id3, $JOIN: { id: "bk_test1.t1.id", "t1.key2": key3 }, key1 });
+        assert.strictEqual(rc?.data?.length, 2);
+
+        rc = await db.aselect("bk_test1", { id: id3, $JOIN_LEFT_OUTER: { id: "bk_test1.t1.id", "t1.key1": key1 }, key1 }, { arrays: true });
+        assert.strictEqual(rc?.data?.length, 4);
+        assert.strictEqual(Array.isArray(rc.data[0]), true);
+        assert.strictEqual(Array.isArray(rc.info.columns), true);
+        assert.strictEqual(rc.info.columns.filter(x => x.name === "id").length, 2);
+        assert.strictEqual(rc.data[0][rc.info.columns.findIndex(x => x.name === "id")], rc.data[1][rc.info.columns.findLastIndex(x => x.name === "id")]);
 
     });
 

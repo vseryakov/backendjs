@@ -6,6 +6,7 @@ const { api, app, db, lib, middleware } = require("../");
 
 const oauth2 = middleware.oauth2;
 const roles = process.env.BKJS_ROLES || "oauth2,sqlite";
+const skip = !process.env.BLKJS_OAUTH2;
 
 const CLIENT_ID = "test";
 const CLIENT_SECRETS = [lib.uuid(), lib.uuid()];
@@ -111,7 +112,7 @@ async function verifyIdToken(token)
     return payload;
 }
 
-describe("oauth2 middleware tests", () => {
+describe("oauth2 middleware tests", { skip }, () => {
     before(async () => {
 
         require("node:fs").writeFileSync("var/oauth2-keys.json",

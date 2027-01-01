@@ -1,7 +1,10 @@
 
 const { describe, it, before, after } = require('node:test');
-const {  api } = require("../");
+const {  api, lib } = require("../");
 const { astart, astop, acheckAccess } = require("./utils");
+
+
+const secret = lib.uuid();
 
 describe('API limiter tests', async () => {
 
@@ -17,7 +20,9 @@ describe('API limiter tests', async () => {
 
     it("checks limiter endpoints", async () => {
 
-        const token = api.token.create({}).token;
+        const context = {};
+        await api.users.acreateSession(context, { id: 1, secret }, { nocookie: true, age: 60000 });
+        const token = context.session?.value;
 
         const config = [
             { get: "/" },
